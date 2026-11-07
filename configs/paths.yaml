@@ -1,0 +1,8 @@
+# Paths are relative to the repo root; the repo sits at <workspace>/04_project
+workspace_root: ".."
+dirs:
+  data_raw: "05_data/raw"
+  data_processed: "05_data/processed"
+  indexes: "05_data/indexes"
+  results_exploratory: "06_results/exploratory"
+  results_final: "06_results/final"

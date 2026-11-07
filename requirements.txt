@@ -1,0 +1,10 @@
+# Pinned versions are filled in from the final environment log (pip freeze) before the final experiments.
+transformers
+numpy
+psutil
+safetensors
+pyyaml
+ir_datasets
+ir_measures
+faiss-cpu
+pytest
