@@ -29,10 +29,27 @@ ROOT = '/content/drive/MyDrive/Thesis'
 DATA = f'{{ROOT}}/thesis_data/msmarco_passage/raw'          # collection.tsv, queries.dev.small.tsv, qrels.dev.small.tsv (+ TREC DL files)
 TRIPLES = f'{{ROOT}}/thesis_data/train_triples'              # train_triples_seed42.tsv, valid_triples_seed42.tsv, queries.train.tsv
 RUNS = f'{{ROOT}}/thesis_runs/final'
+os.makedirs(RUNS, exist_ok=True)
 for p in (DATA, TRIPLES, RUNS):
     print(p, os.path.isdir(p))
+
+def sh(args):
+    # run a command and show its output live in the cell (plain subprocess.run output does not appear in Colab)
+    pr = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    for line in pr.stdout:
+        print(line, end='')
+    return pr.wait()
+
+try:
+    from google.colab import userdata
+    tok = userdata.get('GH_TOKEN')                  # only needed while the repository is private (Colab Secrets)
+except Exception:
+    tok = None
+url = REPO_URL.replace('https://', f'https://x-access-token:{{tok}}@') if tok else REPO_URL
 if not os.path.isdir('/content/repo'):
-    subprocess.run(['git', 'clone', '--branch', BRANCH, REPO_URL, '/content/repo'], check=True)
+    r = subprocess.run(['git', 'clone', '--branch', BRANCH, url, '/content/repo'], capture_output=True, text=True)
+    print((r.stderr.replace(tok, '***') if tok else r.stderr)[-400:] or 'cloned')
+    r.check_returncode()
 else:
     subprocess.run(['git', '-C', '/content/repo', 'pull', '--ff-only'], check=True)
 os.chdir('/content/repo')
@@ -42,7 +59,7 @@ print(subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=Tru
 import torch
 assert torch.cuda.is_available(), 'No GPU: Runtime > Change runtime type'
 print(torch.__version__, torch.cuda.get_device_name(0))
-!python scripts/check_env.py
+sh(['python', 'scripts/check_env.py'])
 """),
     ("markdown", "## 2. Smoke test (about 5 minutes)\nTrains a few models for 20 steps on the real checkpoints and the real data, in `_smoke/`. It checks the memory at batch 32, the step time, checkpoint writing to Drive, pruning of the real checkpoints and the whole C0-C5 chain. Results of this step are never used."),
     ("code", """TASKS = ['C0:bert', 'C1:distilbert', 'C2:bert:distilbert', 'C3:distilbert:L1', 'C4:bert:distilbert:L2', 'C5:bert:distilbert:L2',
@@ -50,7 +67,7 @@ print(torch.__version__, torch.cuda.get_device_name(0))
 args = ['python', 'scripts/run_experiment.py', '--data-root', DATA, '--triples-dir', TRIPLES, '--runs-root', RUNS, '--smoke']
 for t in TASKS:
     args += ['--task', t]
-t0 = time.time(); r = subprocess.run(args); print('exit', r.returncode, f'{time.time()-t0:.0f} s')
+t0 = time.time(); rc = sh(args); print('exit', rc, f'{time.time()-t0:.0f} s')
 """),
     ("markdown", "## 3. Plan\n`--plan` lists the 28 tasks and the number of steps. `--final` is added in section 4 only when the configuration has no PROVISIONAL items left."),
     ("code", "!python scripts/run_experiment.py --plan --data-root $DATA --triples-dir $TRIPLES --runs-root $RUNS"),
@@ -62,7 +79,7 @@ args = ['python', 'scripts/run_experiment.py', '--data-root', DATA, '--triples-d
 args += ['--final'] if FINAL else []
 for t in TASKS:
     args += ['--task', t]
-r = subprocess.run(args); print('exit', r.returncode)
+rc = sh(args); print('exit', rc)
 """),
     ("markdown", "## 5. Evaluation on the full collection (8.84 M passages)\nOne model takes about as long as one pass of the collection encoding (see the measured encoding throughput). Finished sets are skipped; an interrupted retrieval resumes. Put the run folders to evaluate in `RUN_DIRS`."),
     ("code", """import glob
@@ -72,7 +89,7 @@ for d in RUN_DIRS:
     if not os.path.exists(f'{d}/run_summary.json') or os.path.exists(f'{d}/eval/dev-small_metrics.json'):
         continue
     print(d)
-    subprocess.run(['python', 'scripts/evaluate_run.py', '--run', d, '--data-root', DATA, '--sets', *SETS])
+    sh(['python', 'scripts/evaluate_run.py', '--run', d, '--data-root', DATA, '--sets', *SETS])
 """),
     ("markdown", "## 6. What is on Drive"),
     ("code", """for d in sorted(glob.glob(f'{RUNS}/seed{SEED}/*/C*')):
@@ -87,7 +104,7 @@ for d in RUN_DIRS:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--repo-url", default="https://github.com/meselekebede/dr-compress.git")
+    ap.add_argument("--repo-url", default="https://github.com/OWNER/REPO.git")
     ap.add_argument("--out", default=str(Path(__file__).with_name("run_experiments_colab.ipynb")))
     a = ap.parse_args()
     cells = []
