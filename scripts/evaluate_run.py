@@ -26,7 +26,7 @@ def main(argv=None) -> int:
     ap.add_argument("--sets", nargs="+", default=["dev-small"])
     ap.add_argument("--set-files", action="append", default=[], help="NAME=QUERIES,QRELS (paths) for a set not in the data root")
     ap.add_argument("--k", type=int, default=1000)
-    ap.add_argument("--chunk-size", type=int, default=50_000)
+    ap.add_argument("--chunk-size", type=int, default=25_000, help="passages scored per step; 25,000 keeps the 6,980 x chunk score matrix near 0.7 GB")
     ap.add_argument("--batch-size", type=int, default=256)
     ap.add_argument("--no-fp16", action="store_true")
     ap.add_argument("--device", default=None)
