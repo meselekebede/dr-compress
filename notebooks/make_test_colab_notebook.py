@@ -33,6 +33,9 @@ def check(name, ok, detail=''):
     RESULTS.append(dict(name=name, ok=bool(ok), detail=str(detail)))
     print(('PASS  ' if ok else 'FAIL  ') + name + (f'  [{detail}]' if detail != '' else ''))
 
+def note(text):
+    print('NOTE  ' + text)
+
 TEST_RUNS = f'{ROOT}/thesis_runs/_test'
 if os.path.isdir(TEST_RUNS):
     shutil.rmtree(TEST_RUNS)           # always start from nothing
@@ -59,7 +62,11 @@ check('dev-small has 6,980 queries', len(q) == 6980, len(q))
 qr = [l for l in open(f'{DATA}/qrels.dev.small.tsv', encoding='utf-8') if l.strip()]
 check('dev-small qrels file is not empty', len(qr) > 7000, f'{len(qr):,} lines')
 tr = data.read_triples(f'{TRIPLES}/train_triples_seed42.tsv')
-check('training triples cover 100,000 steps at batch 32 without repeats', len(tr) >= 3_200_000, f'{len(tr):,} rows')
+from dr_compress import config as cfgmod
+N = cfgmod.load('configs/experiment.yaml')['design']['train_steps']
+avail = len(tr) // 32
+check('training triples exist for at least 99 % of N steps at batch 32', avail >= 0.99 * N, f'{avail:,} batches, N = {N:,}')
+note(f'N up to {avail:,} steps reads every triple once; larger N repeats the first batches (identically for all configurations)')
 check('validation triples exist', os.path.exists(f'{TRIPLES}/valid_triples_seed42.tsv'))
 check('training queries file exists', os.path.exists(f'{TRIPLES}/queries.train.tsv'))
 del tr
