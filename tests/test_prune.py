@@ -237,3 +237,20 @@ def test_global_selection_on_a_model_end_to_end(tmp_path):
     ref = emb(m)
     prune.save_pruned(m, tmp_path / "g")
     assert torch.allclose(ref, emb(prune.load_pruned(tmp_path / "g").eval()), atol=1e-6)
+
+
+def test_load_pruned_accepts_gamma_beta_names(tmp_path):
+    """A checkpoint written with the original BERT LayerNorm names (gamma/beta) must load (it happened on Colab)."""
+    from safetensors.torch import load_file, save_file
+    m = make_model("bert", layers=4)
+    prune.drop_layers(m.encoder, [0, 3])
+    prune.save_pruned(m, tmp_path / "ck", dict(level="L2"))
+    f = tmp_path / "ck" / "model.safetensors"
+    st = load_file(f)
+    old = {(k[:-7] + ".gamma" if k.endswith(".weight") and "LayerNorm" in k else k[:-5] + ".beta" if k.endswith(".bias") and "LayerNorm" in k else k): v
+           for k, v in st.items()}
+    assert any(k.endswith(".gamma") for k in old)
+    save_file({k: v.contiguous() for k, v in old.items()}, f, metadata={"format": "pt"})
+    m2 = prune.load_pruned(tmp_path / "ck")
+    x = m.tokenize(["how what the"], 8, "cpu")
+    assert torch.allclose(m.eval().embed(x["input_ids"], x["attention_mask"]), m2.eval().embed(x["input_ids"], x["attention_mask"]), atol=1e-6)

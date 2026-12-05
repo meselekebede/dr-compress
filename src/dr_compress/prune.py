@@ -289,5 +289,18 @@ def load_pruned(directory, **override):
     st = json.loads((d / "prune_spec.json").read_text(encoding="utf-8"))["structure"]
     prune_heads(enc, [list(range(h)) for h in st["heads"]])       # shapes only; the saved weights overwrite the values
     prune_ffn(enc, [list(range(w)) for w in st["ffn"]])
-    enc.load_state_dict(load_file(d / "model.safetensors"), strict=True)
+    enc.load_state_dict(normalise_keys(load_file(d / "model.safetensors")), strict=True)
     return DualEncoder(enc, AutoTokenizer.from_pretrained(d), **kw)
+
+
+def normalise_keys(state: dict) -> dict:
+    """Some transformers versions write the original BERT names for LayerNorm (``gamma``/``beta``) when saving; the modules use
+    ``weight``/``bias``. Map the old names to the new ones so that both kinds of file load (found on Colab, 5 Dec 2026)."""
+    out = {}
+    for k, v in state.items():
+        if k.endswith(".gamma"):
+            k = k[:-6] + ".weight"
+        elif k.endswith(".beta"):
+            k = k[:-5] + ".bias"
+        out[k] = v
+    return out
