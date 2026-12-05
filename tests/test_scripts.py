@@ -64,6 +64,13 @@ def test_final_cpu_measure_and_plot(finished, tmp_path):
     assert all(x["within_16_gib"] and x["size_bytes"] > 0 for x in recs)
     summ = json.loads(Path(str(cpu) + ".summary.json").read_text())
     assert len(summ) == len(TASKS)
+    two = [str(p.parent) for p in sorted(root.rglob("run_summary.json"))[:2]]            # the --run option (used by the Colab test)
+    cpu2 = tmp_path / "cpu2.jsonl"
+    r2 = subprocess.run([sys.executable, str(REPO / "scripts" / "final_cpu_measure.py"), "--run", two[0], "--run", two[1], "--out", str(cpu2),
+                         "--rounds", "1", "--repeats", "10", "--warmup", "1", "--passage-batch", "2", "--passage-repeats", "1",
+                         "--search-sizes", "100"], capture_output=True, text=True)
+    assert r2.returncode == 0, r2.stderr[-600:]
+    assert len(cpu2.read_text().splitlines()) == 2
     import analyze_results
     out = tmp_path / "res2"
     assert analyze_results.main(["--runs-root", str(root), "--data-root", str(data_root), "--cpu", str(cpu) + ".summary.json",
