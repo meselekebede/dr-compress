@@ -122,6 +122,7 @@ def train_cfg(ctx: Context, out_dir: Path, objective: str, start: int, end: int,
     return TrainConfig(out_dir=str(out_dir), objective=objective, start_step=start, end_step=end, batch_size=d["batch_size"],
                        lr=float(t["lr"]), warmup_steps=int(t["warmup_steps"]), weight_decay=float(t["weight_decay"]),
                        grad_clip=float(t["grad_clip"]), seed=ctx.seed, fp16=bool(t["fp16"]), save_steps=tuple(save_steps),
+                       valid_every=int(t.get("valid_every", 0)),
                        teacher_margins=str(margins) if margins else None, **ctx.train_overrides)
 
 

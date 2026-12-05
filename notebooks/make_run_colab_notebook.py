@@ -54,6 +54,52 @@ for t in TASKS:
     args += ['--task', t]
 rc = sh(args); print('exit', rc)
 """),
+    ("markdown", """## 4b. Development runs: learning rate (about 35 min each on a T4, estimate)
+Fixes the PROVISIONAL learning rate. C1 DistilBERT for 10,000 steps at three learning rates, each in its own folder under `thesis_runs/dev/`, from a copy of the
+configuration that differs only in `lr` and `train_steps` (the text is edited, so the PROVISIONAL comments stay). Selection uses the loss and pairwise accuracy on the
+held-out validation triples, never dev-small. The table also gives the measured seconds per step, which replaces my 20-step estimate."""),
+    ("code", """LRS = ['1e-5', '2e-5', '5e-5']
+src = open('configs/experiment.yaml', encoding='utf-8').read()
+for lr in LRS:
+    txt = src.replace('train_steps: 100000', 'train_steps: 10000').replace('lr: 2.0e-5', f'lr: {lr}')
+    assert txt != src and f'lr: {lr}' in txt and 'train_steps: 10000' in txt
+    cfgp = f'/content/dev_lr{lr}.yaml'; open(cfgp, 'w', encoding='utf-8').write(txt)
+    root = f'{ROOT}/thesis_runs/dev/lr{lr}'
+    sh(['python', 'scripts/run_experiment.py', '--config', cfgp, '--data-root', DATA, '--triples-dir', TRIPLES, '--runs-root', root,
+        '--seed', '42', '--task', 'C1:distilbert'])
+"""),
+    ("code", """def last_valid(logp):
+    v = None
+    for l in open(logp):
+        j = json.loads(l)
+        if 'valid' in j:
+            v = j
+    return v
+print(f"{'lr':>6} {'valid loss':>11} {'valid acc':>10} {'margin':>8} {'s/step':>8}")
+for lr in LRS:
+    d = f'{ROOT}/thesis_runs/dev/lr{lr}/seed42/distilbert/C1/phase1'
+    if not os.path.exists(f'{d}/train_summary.json'):
+        print(lr, 'not finished'); continue
+    v = last_valid(f'{d}/log.jsonl')['valid']; s = json.load(open(f'{d}/train_summary.json'))
+    print(f"{lr:>6} {v['loss']:>11.4f} {v['acc']:>10.4f} {v['margin']:>8.3f} {s['seconds']/10000:>8.3f}")
+"""),
+    ("markdown", """## 4c. Learning curve: how many steps (N)?
+One long run (C1 DistilBERT, 100,000 steps) with validation every 10,000 steps at the chosen learning rate. Because the schedule is warm-up and then constant, every shorter run is a
+prefix of this one, so N can be read from the curve: the point after which the validation loss no longer improves by more than a stated margin. Set `LR` to the winner of 4b.
+It is also a candidate for the real C1 baseline, but it is only used as the baseline if its settings are final when the run starts."""),
+    ("code", """LR = '2e-5'                # <- the winner of 4b
+txt = src.replace('lr: 2.0e-5', f'lr: {LR}').replace('training:\\n', 'training:\\n  valid_every: 10000\\n', 1)
+assert 'valid_every: 10000' in txt
+cfgp = '/content/dev_curve.yaml'; open(cfgp, 'w', encoding='utf-8').write(txt)
+root = f'{ROOT}/thesis_runs/dev/curve'
+sh(['python', 'scripts/run_experiment.py', '--config', cfgp, '--data-root', DATA, '--triples-dir', TRIPLES, '--runs-root', root,
+    '--seed', '42', '--task', 'C1:distilbert'])
+"""),
+    ("code", """logp = f'{ROOT}/thesis_runs/dev/curve/seed42/distilbert/C1/phase1/log.jsonl'
+pts = [json.loads(l) for l in open(logp) if '"valid"' in l]
+for j in pts:
+    print(f"step {j['step']:>7,}  valid loss {j['valid']['loss']:.4f}  acc {j['valid']['acc']:.4f}  margin {j['valid']['margin']:.3f}")
+"""),
     ("markdown", "## 5. Evaluation on the full collection (8.84 M passages)\nOne model takes from about 0.4 h (2-layer MiniLM) to about 5 h (BERT-base): estimates from the measured speed, see the readiness notes. Finished sets are skipped; an interrupted retrieval resumes. The collection is encoded once for all sets listed."),
     ("code", """import glob
 SETS = ['dev-small']            # add 'trec-dl-2019', 'trec-dl-2020' when queries.<set>.tsv and qrels.<set>.tsv are on Drive
