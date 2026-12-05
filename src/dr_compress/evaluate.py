@@ -88,35 +88,69 @@ def score_run(run: dict, qrels: dict, threshold: int = 1, k_recall=(100, 1000), 
     return res
 
 
-def evaluate_set(model, name: str, queries: dict, qrels: dict, collection, out_dir, k: int = 1000, chunk_size: int = 50_000,
-                 batch_size: int = 256, fp16: bool = True, save_every: int = 10, progress=None, threshold: int | None = None) -> dict:
-    """Full-collection retrieval for one query set, saved under out_dir as <name>_top<k>.npz and <name>_metrics.json.
-    Resumable: the running top-k is written to <name>_state.npz every ``save_every`` chunks."""
+def _finish_set(name, qids, scores, pids, qrels, collection, out_dir, k, seconds, fp16, threshold=None) -> dict:
+    """Saves the top-k run of one query set and scores it."""
     out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
     thr = SETS.get(name, 1) if threshold is None else threshold
-    npz = out_dir / f"{name}_top{k}.npz"
-    metrics_path = out_dir / f"{name}_metrics.json"
-    if metrics_path.exists() and npz.exists():
-        return json.loads(metrics_path.read_text(encoding="utf-8"))
-    qids = [q for q in queries if str(q) in qrels]
-    texts = [queries[q] for q in qids]
-    model.eval()
-    t0 = time.time()
-    scores, pids = retrieval.streaming_eval(model, texts, collection, k=k, chunk_size=chunk_size, batch_size=batch_size, fp16=fp16,
-                                            state_path=out_dir / f"{name}_state.npz", save_every=save_every, progress=progress)
-    seconds = time.time() - t0
-    np.savez(npz, qids=np.asarray(qids, dtype=np.int64), scores=scores, pids=pids)
+    np.savez(out_dir / f"{name}_top{k}.npz", qids=np.asarray(qids, dtype=np.int64), scores=scores, pids=pids)
     res = score_run(run_from_arrays(qids, scores, pids), qrels, thr)
     res.update(set=name, k=k, seconds=seconds, passages=len(collection), fp16=fp16)
-    metrics_path.write_text(json.dumps(res, indent=2), encoding="utf-8")
+    (out_dir / f"{name}_metrics.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    return res
+
+
+def _done(out_dir: Path, name: str, k: int) -> bool:
+    return (out_dir / f"{name}_metrics.json").exists() and (out_dir / f"{name}_top{k}.npz").exists()
+
+
+def evaluate_set(model, name: str, queries: dict, qrels: dict, collection, out_dir, k: int = 1000, chunk_size: int = 25_000,
+                 batch_size: int = 256, fp16: bool = True, save_every: int = 10, progress=None, threshold: int | None = None) -> dict:
+    """Full-collection retrieval for ONE query set, saved under out_dir as <name>_top<k>.npz and <name>_metrics.json.
+    Resumable: the running top-k is written to <name>_state.npz every ``save_every`` chunks. For several sets use evaluate_checkpoint,
+    which encodes the collection once for all of them."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if _done(out_dir, name, k):
+        return json.loads((out_dir / f"{name}_metrics.json").read_text(encoding="utf-8"))
+    qids = [q for q in queries if str(q) in qrels]
+    model.eval()
+    t0 = time.time()
+    scores, pids = retrieval.streaming_eval(model, [queries[q] for q in qids], collection, k=k, chunk_size=chunk_size,
+                                            batch_size=batch_size, fp16=fp16, state_path=out_dir / f"{name}_state.npz",
+                                            save_every=save_every, progress=progress)
+    res = _finish_set(name, qids, scores, pids, qrels, collection, out_dir, k, time.time() - t0, fp16, threshold)
     (out_dir / f"{name}_state.npz").unlink(missing_ok=True)
     return res
 
 
-def evaluate_checkpoint(model, sets: dict, collection, out_dir, **kw) -> dict:
-    """sets: {name: (queries dict, qrels dict)}. Returns {name: result}."""
-    return {n: evaluate_set(model, n, q, r, collection, out_dir, **kw) for n, (q, r) in sets.items()}
+def evaluate_checkpoint(model, sets: dict, collection, out_dir, k: int = 1000, chunk_size: int = 25_000, batch_size: int = 256,
+                        fp16: bool = True, save_every: int = 10, progress=None) -> dict:
+    """sets: {name: (queries dict, qrels dict)}. The collection is encoded ONCE for all sets that are not finished yet: their queries
+    are stacked, searched together, and the result is split again (encoding the 8.8 M passages is the expensive part, not the queries).
+    Resumable through one joint state file whose name carries a hash of the stacked queries."""
+    import hashlib
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pending = {n: sr for n, sr in sets.items() if not _done(out_dir, n, k)}
+    if len(pending) == 1:
+        n, (q, r) = next(iter(pending.items()))
+        evaluate_set(model, n, q, r, collection, out_dir, k, chunk_size, batch_size, fp16, save_every, progress)
+    elif pending:
+        parts = {n: [qid for qid in q if str(qid) in r] for n, (q, r) in pending.items()}
+        texts = [pending[n][0][qid] for n in pending for qid in parts[n]]
+        key = hashlib.sha256("\n".join(f"{n}:{qid}" for n in pending for qid in parts[n]).encode()).hexdigest()[:12]
+        state = out_dir / f"joint_{key}_state.npz"
+        model.eval()
+        t0 = time.time()
+        scores, pids = retrieval.streaming_eval(model, texts, collection, k=k, chunk_size=chunk_size, batch_size=batch_size,
+                                                fp16=fp16, state_path=state, save_every=save_every, progress=progress)
+        seconds, row = time.time() - t0, 0
+        for n in pending:
+            m = len(parts[n])
+            _finish_set(n, parts[n], scores[row:row + m], pids[row:row + m], pending[n][1], collection, out_dir, k, seconds, fp16)
+            row += m
+        state.unlink(missing_ok=True)
+    return {n: json.loads((out_dir / f"{n}_metrics.json").read_text(encoding="utf-8")) for n in sets}
 
 
 def load_set(queries_path, qrels_path) -> tuple[dict, dict]:

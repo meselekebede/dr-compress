@@ -122,3 +122,30 @@ def test_limited_collection(ctx, tmp_path):
     res = evaluate.evaluate_set(model, "dev-small", qs, {str(i): {str(i): 1} for i in range(10)}, lim, tmp_path / "p", k=10,
                                 chunk_size=16, batch_size=8, fp16=False)
     assert res["passages"] == 30
+
+
+def test_several_sets_share_one_pass_and_match_separate_runs(ctx, tmp_path):
+    c, col = ctx
+    out = pipeline.run_task(c, pipeline.parse_task("C1:minilm", c.cfg))
+    model = pipeline.load_checkpoint(out / "final")
+    a = ({i: col.get(i) for i in range(12)}, {str(i): {str(i): 1} for i in range(12)})
+    b = ({i: col.get(i) for i in range(20, 33)}, {str(i): {str(i): 2, str(i + 1): 1} for i in range(20, 33)})
+    sets = {"dev-small": a, "trec-dl-2019": b}
+    calls = {"n": 0}
+    orig = evaluate.retrieval.streaming_eval
+
+    def counting(*args, **kw):
+        calls["n"] += 1
+        return orig(*args, **kw)
+    evaluate.retrieval.streaming_eval = counting
+    try:
+        joint = evaluate.evaluate_checkpoint(model, sets, col, tmp_path / "joint", k=20, chunk_size=16, batch_size=8, fp16=False)
+    finally:
+        evaluate.retrieval.streaming_eval = orig
+    assert calls["n"] == 1                                            # one pass over the collection for both sets
+    for name, (q, r) in sets.items():
+        sep = evaluate.evaluate_set(model, name, q, r, col, tmp_path / f"sep_{name}", k=20, chunk_size=16, batch_size=8, fp16=False)
+        for m in ("MRR@10", "nDCG@10", "Recall@100"):
+            assert joint[name]["metrics"][m] == pytest.approx(sep["metrics"][m], abs=1e-12)
+        assert joint[name]["n_queries"] == sep["n_queries"]
+    assert not list((tmp_path / "joint").glob("joint_*_state.npz"))
