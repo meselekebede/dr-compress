@@ -1,0 +1,76 @@
+# Main experiment design (Chapter 3). One file defines the whole design; per-run configs (E*.yaml) are derived from it and
+# committed before each run. Every value marked PROVISIONAL is open until the stated decision is taken; the loader lists them.
+# Status 1 Dec 2026: written, not yet used by any final run.
+design:
+  name: main-symmetric
+  seeds: [42]                     # PROVISIONAL: one seed; three on the primary pairing if the GPU budget allows
+  train_steps: 100000             # N. PROVISIONAL: fixed by the learning-curve test
+  batch_size: 32
+  max_query_len: 32
+  max_passage_len: 128
+  pooling: mean                   # PROVISIONAL (fixed once after the development-subset runs)
+  normalize: true
+  scale: 20.0
+
+models:
+  teachers:
+    - {id: bert-base-uncased, name: bert}
+    - {id: roberta-base, name: roberta}
+  students:
+    - {id: distilbert-base-uncased, name: distilbert}
+    - {id: "nreimers/MiniLM-L6-H384-uncased", name: minilm}
+  pairings: all                   # 2 x 2 = 4 teacher-student pairs (advisor to confirm mixed pairings)
+
+data:
+  triples: train_triples_seed42.tsv         # under drive_root/thesis_data/train_triples
+  valid_triples: valid_triples_seed42.tsv
+  collection: collection.tsv
+  dev_queries: queries.dev.small.tsv
+  dev_qrels: qrels.dev.small.tsv
+  top1000_lists_used_for_negatives: true
+
+training:
+  lr: 2.0e-5                      # PROVISIONAL (placeholder until the development runs)
+  warmup_steps: 1000              # PROVISIONAL
+  weight_decay: 0.01
+  grad_clip: 1.0
+  fp16: true
+  distillation_objective: margin_mse
+  teacher_margins_stored: true
+
+pruning:
+  criterion: first_order_sensitivity        # Michel et al. 2019 for heads; same quantity for FFN neurons
+  calibration_triples: 10000
+  selection: global                         # global | per_layer ; PROVISIONAL
+  primary_method: layer_removal
+  secondary_method: width_removal           # FFN neurons and heads; PROVISIONAL (kept only if the CPU sweep shows a speed-up)
+  levels:                                   # L = 2. Set from the CPU sweep (sweep3, 2 Dec 2026, 1 thread, minimum over rounds): latency falls
+                                            # almost in step with layers kept, so levels are 4 and 2 of 6 layers (about 2/3 and 1/3 of the time).
+                                            # First and last layer kept (Wang and Lyu); confirm after the advisor meeting.
+    - {name: L1, keep_layers: [0, 1, 3, 5]}
+    - {name: L2, keep_layers: [0, 5]}
+  recovery_steps_fraction: 0.5              # N/2 before pruning and N/2 after, so that every configuration sees N steps in total
+
+configurations:
+  C0: {role: teacher_baseline,   phase1: contrastive, prune: false}
+  C1: {role: student_baseline,   phase1: contrastive, prune: false}
+  C2: {role: distillation_only,  phase1: distillation, prune: false}
+  C3: {role: pruning_only,       phase1: contrastive, prune: true, phase2: contrastive}
+  C4: {role: distil_then_prune,  phase1: distillation, prune: true, phase2: contrastive}
+  C5: {role: prune_then_distil,  phase1: contrastive, prune: true, phase2: distillation}
+
+evaluation:
+  primary: {dataset: msmarco-passage-dev-small, metric: "MRR@10", scope: full_collection}
+  secondary: [nDCG@10, "Recall@100", "Recall@1000"]
+  secondary_sets: [trec-dl-2019, trec-dl-2020]
+  tie_rule: trec_eval
+  cross_check: pytrec_eval
+
+deployment:
+  memory_budget_gib: 16                     # enforced by measuring peak process memory, not by the installed RAM (32 GB on the laptop)
+  installed_ram_gib_laptop: 32
+  threads: [1, 4]
+  max_median_query_latency_ms_at_4_threads: 25     # OBSOLETE: four-thread timings were unusable in sweep3 (2 Dec); to be redefined at one thread and relative to the teacher, after the baseline timings and the interviews
+  min_fraction_of_teacher_mrr10: 0.90              # PROVISIONAL
+  latency: {warmup: 20, repeats: 1000}             # PROVISIONAL; precedent: 1,020 runs with 20 discarded (Cohen et al.)
+  cpu_sweep: {sub_collection_sizes: [100000, 1000000]}   # PROVISIONAL

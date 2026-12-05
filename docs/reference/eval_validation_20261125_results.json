@@ -1,0 +1,54 @@
+{
+  "n_queries": 6980,
+  "n_qrels_queries": 6980,
+  "metrics": {
+    "MRR@10": 0.328636410151452,
+    "nDCG@10": 0.3859320214768374,
+    "Recall@100": 0.8443051575931232,
+    "Recall@1000": 0.9563037249283668
+  },
+  "cross_check_pytrec_eval": {
+    "RR@10": {
+      "ours": 0.328636410151452,
+      "pytrec_eval": 0.3286364101514531,
+      "abs_diff": 1.1102230246251565e-15
+    },
+    "nDCG@10": {
+      "ours": 0.3859320214768374,
+      "pytrec_eval": 0.3859320214768374,
+      "abs_diff": 0.0
+    },
+    "R@100": {
+      "ours": 0.8443051575931232,
+      "pytrec_eval": 0.8443051575931232,
+      "abs_diff": 0.0
+    },
+    "R@1000": {
+      "ours": 0.9563037249283668,
+      "pytrec_eval": 0.9563037249283668,
+      "abs_diff": 0.0
+    }
+  },
+  "cross_check_ir_measures_informational": {
+    "nDCG@10": 3.164135620181696e-15,
+    "RR@10": 0.0001349092645648864,
+    "R@100": 1.1102230246251565e-16
+  },
+  "vs_published": {
+    "MRR@10": {
+      "ours": 0.328636410151452,
+      "published": 0.323,
+      "abs_diff": 0.005636410151451998,
+      "ok": true
+    },
+    "Recall@1000": {
+      "ours": 0.9563037249283668,
+      "published": 0.957,
+      "abs_diff": 0.0006962750716331678,
+      "ok": true
+    }
+  },
+  "cross_check_mismatches": [],
+  "tolerance": 0.01,
+  "verdict": "PASS"
+}

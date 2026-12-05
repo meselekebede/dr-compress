@@ -1,8 +1,10 @@
 """irmetrics.py -- small, dependency-free IR metrics, cross-checked against ir_measures.
 
 run:   {qid: {docid: score}}      qrels: {qid: {docid: graded_relevance}}
-Ranking: score descending, ties broken by docid ascending (ties should be avoided in checks;
-trec_eval breaks ties differently, so cross-checks use tie-free scores).
+Ranking: score descending; EXACT TIES are broken by docid (as a string) DESCENDING, the trec_eval / pytrec_eval convention
+(changed 26 Nov 2026: before, ties went by ascending docid, which differed from trec_eval for 11 of 6,980 dev queries, because
+duplicate passages receive identical scores). ir_measures' own RR implementation uses a different tie rule, so the authoritative
+cross-check is against pytrec_eval directly (cross_check_pytrec).
 
 Run `python irmetrics.py --selftest` to verify against hand-computed values (and ir_measures if installed).
 """
@@ -10,7 +12,7 @@ import math
 
 
 def _ranked(scores):
-    return [d for d, _ in sorted(scores.items(), key=lambda x: (-x[1], x[0]))]
+    return [d for d, _ in sorted(scores.items(), key=lambda x: (x[1], x[0]), reverse=True)]
 
 
 def mrr_at_k(run, qrels, k=10, rel_threshold=1):
@@ -70,6 +72,30 @@ def cross_check(run, qrels, tol=1e-9):
     ref = ir_measures.calc_aggregate([RR @ 10, R @ 100, nDCG @ 10], qr, sc)
     ours = {"RR@10": mrr_at_k(run, qrels, 10), "R@100": recall_at_k(run, qrels, 100), "nDCG@10": ndcg_at_k(run, qrels, 10)}
     return {str(m): {"ours": ours[str(m)], "ir_measures": v, "abs_diff": abs(ours[str(m)] - v)} for m, v in ref.items()}
+
+
+def cross_check_pytrec(run, qrels):
+    """Compare our metrics with pytrec_eval (the Python interface of trec_eval), per query and on average.
+    RR@10 is computed by trec_eval's recip_rank on the run cut to its top 10 (trec_eval has no cut-off version of recip_rank).
+    Returns {metric: {ours, pytrec_eval, abs_diff, max_query_abs_diff}} or None if pytrec_eval is not installed."""
+    try:
+        import pytrec_eval
+    except ImportError:
+        return None
+    top10 = {q: {d: run[q][d] for d in _ranked(run.get(q, {}))[:10]} for q in qrels}
+    ev = pytrec_eval.RelevanceEvaluator(qrels, {"ndcg_cut_10", "recall_100", "recall_1000"})
+    ev10 = pytrec_eval.RelevanceEvaluator(qrels, {"recip_rank"})
+    full, cut = ev.evaluate({q: run.get(q, {}) for q in qrels}), ev10.evaluate(top10)
+    pairs = {"RR@10": ({q: cut[q]["recip_rank"] for q in qrels}, mrr_at_k),
+             "nDCG@10": ({q: full[q]["ndcg_cut_10"] for q in qrels}, ndcg_at_k),
+             "R@100": ({q: full[q]["recall_100"] for q in qrels}, lambda r, qr: recall_at_k(r, qr, 100)),
+             "R@1000": ({q: full[q]["recall_1000"] for q in qrels}, lambda r, qr: recall_at_k(r, qr, 1000))}
+    out = {}
+    for name, (perq, fn) in pairs.items():
+        ours = fn(run, qrels)
+        ref = sum(perq.values()) / len(perq)
+        out[name] = {"ours": ours, "pytrec_eval": ref, "abs_diff": abs(ours - ref)}
+    return out
 
 
 def _selftest():

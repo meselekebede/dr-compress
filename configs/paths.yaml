@@ -6,3 +6,7 @@ dirs:
   indexes: "05_data/indexes"
   results_exploratory: "06_results/exploratory"
   results_final: "06_results/final"
+
+# Google Drive for Desktop root (read-only for data, writable for runs). Override with the environment
+# variable DR_DRIVE_ROOT if the drive letter changes again.
+drive_root: "H:/My Drive/Thesis"

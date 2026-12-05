@@ -1,10 +1,15 @@
-# Pinned versions are filled in from the final environment log (pip freeze) before the final experiments.
-transformers
+# Versions below are those recorded on the Colab training environment (docs/reference/env_colab_cost_20261111.json).
+# transformers, tokenizers and safetensors are pinned to the training versions so that checkpoints load identically
+# on the laptop; torch is installed separately by scripts/setup_laptop.ps1 (CPU build). The final pip freeze of
+# each environment is stored with the run logs.
+transformers==5.22.1
+tokenizers==0.23.3
+safetensors==0.8.0
 numpy
 psutil
-safetensors
 pyyaml
-ir_datasets
-ir_measures
+ir_datasets==0.6.3
+ir_measures==0.4.3
+pytrec_eval-terrier==0.5.11
 faiss-cpu
 pytest

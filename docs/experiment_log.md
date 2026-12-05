@@ -1,2 +1,93 @@
 # Experiment log
 One entry per run, including failures: date, config, commit, outcome, reason if discarded.
+
+## 2026-11-11: Colab setup and cost measurement (run id pilot_cost_20261111) -- EXPLORATORY, SMOKE=True
+- Data export OK: collection.tsv 8,841,823 passages (assert passed), 3,047,540,622 bytes, SHA-256 db248beb8fd99883adbecae67352787f2b60a1ade4c2d78d639d8cdfade73be9; dev-small 6,980 queries, 7,437 qrels rows. ir_datasets 0.6.3. MANIFEST.json on Drive.
+- Environment: Tesla T4 (15 GB), 2 vCPU, 12.7 GB RAM, Python 3.13, torch 2.14.1+cu130, transformers 5.22.1.
+- SMOKE run (5 steps, 2 warm-up; step times indicative only). Batch 32, q 32, p 128, fp16, T4:
+  | model | params (M, incl. embeddings) | s/step | peak GPU GB | passages/s (encode) |
+  | bert-base-uncased | 108.9 | 0.364 | 5.4 | 647 |
+  | roberta-base | 124.1 | 0.377 | 5.6 | 628 |
+  | distilbert-base-uncased | 66.4 | 0.196 | 2.9 | 1073 |
+  | MiniLM-L6-H384 | 22.6 | 0.088 | 1.3 | 1476 |
+- Encoding the 8.84M collection (lower bound): BERT 3.8 h, RoBERTa 3.9 h, DistilBERT 2.3 h, MiniLM 1.7 h.
+- TODO: rerun with SMOKE=False (30 steps) to confirm.
+
+## 2026-11-11 (later): cost measurement rerun, SMOKE=False (30 steps, 10 warm-up), same T4, same run folder (cost_results.json overwritten; smoke figures above are superseded)
+| model | s/step median (p90) | peak GPU GB | passages/s | 100k steps | encode 8.84M |
+| bert-base-uncased | 0.447 (0.456) | 5.4 | 534 | 12.4 h | 4.6 h |
+| roberta-base | 0.429 (0.440) | 5.6 | 600 | 11.9 h | 4.1 h |
+| distilbert-base-uncased | 0.215 (0.219) | 2.9 | 857 | 6.0 h | 2.9 h |
+| MiniLM-L6-H384 | 0.085 (0.086) | 1.3 | 1208 | 2.4 h | 2.0 h |
+Encoding throughput was 10-20% lower than in the smoke run on the same GPU type, so session-to-session variation of that size should be expected. Lower bounds (no evaluation, checkpointing, restarts, data loading). 100k steps is a placeholder.
+Rough budget (assumes pruned model costs ~half its student; one seed, 2 levels): Pair A ~42 h training + ~19 h encoding; Pair B ~24 h + ~14 h; total ~100 GPU-hours.
+
+## 2026-11-24: environment set-up files written (no experiment run)
+- Added `scripts/check_env.py`, `scripts/setup_laptop.ps1`, `docs/environment.md`, `docs/reference/env_colab_cost_20261111.json`; `requirements.txt` pinned to the Colab training versions (transformers 5.22.1, tokenizers 0.23.3, safetensors 0.8.0, ir_datasets 0.6.3, ir_measures 0.4.3, pytrec_eval-terrier 0.5.11); Drive root read from `configs/paths.yaml` / `DR_DRIVE_ROOT` (Drive letter changed from G: to H:).
+- Tested ONLY in the Claude Linux sandbox (Python 3.13, torch 2.14.1 with CUDA wheels, transformers 5.22.1, synthetic dev files): `check_env.py` reports 0 FAIL, 2 WARN there, and a missing data directory gives FAIL with exit code 1; `pytest` 2 passed. NOT yet run on the laptop; laptop Python version, torch CPU build and hardware are unrecorded.
+- H:\My Drive\Thesis\thesis_runs contains only `pilot_cost_20261111`; thesis_data contains the collection and dev-small files only (no training queries, qrels or top-1000 lists yet).
+
+## 2026-11-24 (later): first laptop environment check (env_laptop_20261124T132925Z) -- NOT a timing run
+- Windows 11 (build 10.0.26300), Intel Core i7-10610U (4 cores / 8 threads, base 1.80 GHz), 15.78 GB RAM, 505 GB free, plugged in (battery 95%), power scheme "Balanced". Python 3.12.10 (Colab: 3.13.16). torch 2.14.1+cpu (pinned version was available), transformers 5.22.1, tokenizers 0.23.3, safetensors 0.8.0, numpy 2.5.5, psutil 7.2.2, faiss-cpu 1.16.0, ir_datasets 0.6.3, ir_measures 0.4.3, pytrec_eval-terrier 0.5.11. torch threads defaulted to 4. No CUDA device. Git commit f175488 (working tree had uncommitted new files).
+- check_env: 0 FAIL, 1 WARN. WARN: only 1.6 GB RAM available of 15.8 GB because other programs were open; this must be cleared before timing runs and memory measurements.
+- pytest: 2 passed. Dev queries 6,980 and qrels 7,437 verified; collection.tsv present (2.84 GiB = 3,047,540,622 bytes).
+- Fixes made after this run: the collection size check compares exact bytes (the first message mixed GiB and GB); env_log marks the commit as "+uncommitted" when the tree is dirty.
+- Network note: package downloads ran at 17 kB/s to 3 MB/s; model checkpoints should be downloaded once and cached before timing.
+- Open: Windows power mode (Best performance) cannot be detected by the script; frequency and thermal behaviour not yet characterised.
+
+## 2026-11-24 (evening): training-triples sampler written, NOT run on real data
+- Written: `scripts/make_train_triples.py` (stream top-1000 once, seeded sampling, validation hold-out, MD5 check against the ir_datasets registry, manifest with SHA-256), 5 unit tests on a synthetic fixture, all passing in the sandbox (they cover determinism, negatives never being positives, validation queries disjoint from training, equal use of records, a different seed giving a different result, rejection of a file not grouped by query, and a fatal MD5 mismatch), and the Colab notebook generator.
+- Not verified: the real download, the MD5 values on the real files, the run time, whether the real top-1000 file is grouped by query, and how many training queries are missing from it.
+- Next: run `train_triples_colab.ipynb` on Colab (CPU runtime); record time, shortfall and manifest in this log.
+
+## 2026-11-25: first Colab run of the sampler failed; fixed
+- Result: "top-1000 file is not grouped by query (qid 825543 reappears)". The script stopped before writing outputs. This is an observation about the real file that the synthetic fixture could not show.
+- Fix: order-independent hash-based sampling (see decisions.md, 25 Nov). 6 tests pass. Not yet re-run on Colab.
+- 25 Nov, 08:14: the user saw no output for 10 minutes. Cause: the script printed nothing while streaming (my design flaw); the GPU is not used because the step is CPU- and network-bound (the notebook says a CPU runtime is enough). Added progress lines (lines, GB downloaded, elapsed, ETA) every 5 million lines.
+
+## 2026-11-25 (Colab, CPU): training triples generated -- seed 42, run time 1,814.5 s (30.2 min)
+- All three downloads matched the registry MD5 and byte sizes (top-1000 11,519,984,492 bytes; qrels 10,589,532; queries 18,882,551). Outputs on Drive: `thesis_data/train_triples/` (train_triples_seed42.tsv 3,188,986 rows, valid_triples_seed42.tsv 531 rows, valid_qids_seed42.txt 500 qids, queries.train.tsv, MANIFEST_train_triples.json). SHA-256 values are in the manifest.
+- Facts about the file: 478,002,393 lines; 478,002,243 query blocks, so consecutive lines almost never share a query (the file is effectively shuffled). qrels: 532,761 records over 502,939 queries (matches Chapter 3).
+- Shortfall: 1,793 queries (0.36%) had no usable candidate (1,791 training, 2 validation), so 3,188,986 of 3,200,000 training triples were produced (11,014 missing, 0.34%). The script does not distinguish "query absent from the top-1000 file" from "only positives in its list"; the cause is not established.
+- Checks on the output (my analysis of the files): 500,648 distinct training queries, no overlap with the 498 validation queries that have triples; every (query, positive) pair used 6 to 12 times (mean 6.01); no triple has negative equal to positive (candidate-list check against qrels was done inside the script); 8,123 exact duplicate triples (0.25%), from queries with more draws than candidates; at most 43 draws for one query.
+- Not checked: whether sampled negatives are relevant but unlabelled (a stated limit); the negatives were not compared with the qrels outside the script.
+
+## 2026-11-25 (later): core library written and tested on CPU; nothing run on GPU or real data
+- New code: `src/dr_compress/{data,modeling,losses,retrieval}.py`, `scripts/diagnose_missing_candidates.py`, notebooks `diagnose_missing_candidates_colab.ipynb` and `eval_validation_colab.ipynb` (generated). 20 tests pass in the Linux sandbox on a tiny random BERT and synthetic files: byte-offset reads incl. non-ASCII, id == line checks, fixed-order batches, embedding normalisation and padding invariance, loss values against hand computation, teacher margins independent of batch size, streamed search equal to brute force for different chunk sizes (near-ties at the cut-off allowed), resume after interruption, 6 sampler tests, 1 diagnostic test.
+- NOT tested: GPU/fp16 paths, the real collection, the real model, Colab. The first run of `eval_validation_colab.ipynb` is the real test; expect small fixes.
+- The diagnostic for the 1,793 queries without candidates has not been run (about 30 minutes on Colab CPU).
+
+## 2026-11-25 (afternoon): diagnosis of the 1,793 queries without candidates (Colab CPU run, user-reported output)
+- Of 1,793 missing queries, 1,706 are absent from `top1000.train.txt` and 87 have only their own labelled positives in their list; none is of another kind.
+- The file: 501,233 of 502,939 qrels queries have lines; no query in the file lacks a label; lines per query min 1, median 1000, max 1001; 30,097 queries have fewer than 1,000 lines and 6 have more than 1,000 (probably repeated lines; not checked).
+- Not established: why the maintainers' file lacks 1,706 queries, and whether those queries differ systematically (only 10 example ids were reported; low ids for absent, high ids for only-positives, too few to say anything). The full diagnosis JSON is on Drive (`train_triples/DIAGNOSIS_missing_candidates.json`).
+- Chapter 3 "Training data" paragraph updated with these numbers (backup `chapter3.tex.bak8`). Not yet recompiled.
+
+## 2026-11-26: evaluation validation run (Colab T4, full collection) -- scored on CPU from the saved run
+- Run: `sebastian-hofstaetter/distilbert-dot-margin_mse-T2-msmarco`, CLS pooling, unnormalised dot product, max lengths 32/200, fp16 autocast for passages, 8,841,823 passages in 50,000-passage chunks, top-1000 per query, 6,980 dev-small queries. 174.1 min in one session at about 845 passages/s (Tesla T4, torch 2.14.1+cu130). The Colab GPU quota ran out before Section 4, so the saved run (`top1000_dev_small.npz` on Drive) was scored with `scripts/score_run_npz.py` on a CPU.
+- Result (trec_eval tie-break): MRR@10 0.3286, nDCG@10 0.3859, Recall@100 0.8443, Recall@1000 0.9563. Published (model card): MRR@10 0.323 (difference +0.0056), Recall@1000 0.957 (difference -0.0007). Pre-registered tolerance 0.010: both within it. Agreement with pytrec_eval: <= 1.1e-15 on all four metrics. Verdict: PASS (see docs/reference/eval_validation_20261125_results.json).
+- The first scoring (ascending-docid ties) gave MRR@10 0.3285 and nDCG@10 0.3858 and failed the 1e-6 rule on nDCG@10 (diff 1.0e-4); see decisions.md for the cause and the convention adopted.
+- Interpretation (mine): the evaluation pipeline reproduces the published numbers for this one model within 0.006 MRR@10; the small positive MRR gap may come from lengths, fp16, the query set or the card's own protocol, which the card does not state; it was not investigated further. Cost datum: DistilBERT at length 200 needs about 2.9 h to encode the collection on a T4.
+- NOT shown: that the pipeline is right for other architectures (BERT, RoBERTa, MiniLM, pruned models); the model-card reference, not the paper table, was used.
+
+## 2026-11-26 (later): training loop tests; test-suite weakness found and fixed
+- Found: with transformers 5.22.1, `BertTokenizerFast(vocab_file=...)` silently ignores the file, so every word became [UNK] in my toy tests. The earlier tests of `test_core.py` therefore ran on near-identical embeddings (they passed, but weakly). The real validation run is not affected (it uses the published tokenizer). Fixed by building the toy tokenizer from a vocabulary dict, with a guard assertion that words do not map to [UNK]; all earlier tests still pass with real tokens.
+- `tests/test_train.py` (5 tests, CPU, tiny BERT): loss falls on a toy task; an interrupted run resumed from its rolling checkpoint ends with the same weights as an uninterrupted run (with dropout, so RNG restore is exercised); the half-way checkpoint is written and reloads to identical embeddings; the second phase continues the stream with its own warm-up; Margin-MSE loss is zero when teacher = student and lr = 0. 28 tests pass in the sandbox in total.
+- NOT tested: GPU/fp16/GradScaler, throughput with real data (the prefetch thread may or may not keep a T4 busy), real models, memory at batch 32 with lengths 32/128, checkpoint size and speed on Drive.
+
+## 2026-12-01
+- Code written and tested in the sandbox (tiny random BERT and DistilBERT): prune.py, benchmark.py, config.py, cpu_sweep.py; 61 tests pass in total. NOT tested: real checkpoints, Windows memory counters, the laptop, effectiveness after pruning.
+- The pruning gradient was checked against a finite difference on a tiny model (one head); head and neuron removal were checked to equal masking.
+
+## 2026-12-01/02: CPU sweep on the laptop (EXPLORATORY, random weights, timing only)
+- Files: logs/cpu_sweep_*.jsonl (first run, fixed order, single round: kept as a record, not used), logs/cpu_sweep2_*.jsonl (5 shuffled rounds, 300 repeats). Power mode overlay: Best performance (GUID ded574b5..., label unverified); 2 x 16 GB at 2400 MT/s; 19.4 GB free RAM at the start.
+- 4 threads: stable (spread between rounds under 5% after round 0, p95/median 1.10). 1 thread: unstable (p95/median 1.3-1.5, round means 0.79-1.32 of the config median).
+- Round 0 was faster than later rounds (4 threads: 0.83 MiniLM, 0.96 DistilBERT of the median). The first point of the MiniLM run (4 layers, 4 threads) took 3.8 ms against 7.1-9.7 ms later. Likely CPU burst speed versus sustained speed; NOT proven (no frequency or temperature trace).
+- Sessions differ in absolute time: DistilBERT full model at 4 threads 15.7 ms (first sweep), 26.4 ms (second); MiniLM 9.3 vs 12.9 ms (smoke test 6.8 ms). Only comparisons within one session are valid; the cause of the difference between sessions is unexplained.
+- Medians at 4 threads (second sweep), DistilBERT / MiniLM: full 26.4 / 12.9 ms; layers 5,4,3,2,1: 22.1, 17.8, 13.5, 9.3, 5.0 / 10.9, 8.9, 6.9, 4.9, 2.9 ms; FFN 75, 50, 25% kept: 23.0, 20.0, 16.7 / 11.9, 10.9, 10.0 ms; heads 9, 6, 3 kept: 24.9, 23.4, 21.7 / 12.5, 10.0, 11.6 ms. Peak process memory 0.45-0.80 GB for all points.
+- Added afterwards: calibration probe before and after each point, --pin, --burn-in-seconds (written and tested on tiny models in the sandbox only; not yet run on the laptop).
+
+## 2026-12-02 cpu_sweep3 (pinned, 600 s burn-in, 5 rounds, 300 repeats; logs/cpu_sweep3_{distilbert,minilm}.jsonl)
+- 1 thread: usable. Within one process p95/median ~1.1, but the same configuration differs by up to ~40% between processes (e.g. DistilBERT full model 28.2 ms in rounds 1-3, 40.2 and 39.7 ms in rounds 0 and 4; probe shows two states ~28 and ~39 ms). Median ratios to the baseline are therefore unreliable (MiniLM 5 layers gave 1.19 of the 6-layer cost); the minimum over rounds is clean and linear in depth.
+- Min-over-rounds, 1 thread, latency relative to the full student. DistilBERT: 1L 0.18, 2L 0.34, 3L 0.50, 4L 0.67, 5L ~0.83; FFN 768 ~0.55; heads 3 ~0.78. MiniLM: 1L 0.17, 2L 0.37, 3L 0.57, 4L 0.68, 5L 0.92; FFN 384 ~0.66; heads 3 ~0.80.
+- 4 threads: NOT usable. Full DistilBERT 24 ms in round 0, then 101-120 ms; four-thread latency exceeds one-thread latency. Pinned to logical CPUs 0,2,4,6 (distinct cores). Cause not established (power/thermal limit under multi-core load and background sync are candidates, unverified).

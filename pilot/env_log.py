@@ -55,10 +55,33 @@ def cpu_info():
     return info
 
 
+def memory_modules():
+    """Installed memory modules (capacity, speed, type), which matter for memory-bound CPU timings.
+    Windows: Win32_PhysicalMemory.  Linux: dmidecode needs root, so it is only attempted there.
+    The number of modules is a hint about channels, not a proof (the BIOS decides)."""
+    system = platform.system()
+    if system == "Windows":
+        raw = _run(["powershell", "-NoProfile", "-Command",
+                    "Get-CimInstance Win32_PhysicalMemory | Select-Object BankLabel,DeviceLocator,Capacity,"
+                    "Speed,ConfiguredClockSpeed,Manufacturer,PartNumber,SMBIOSMemoryType | ConvertTo-Json -Compress"])
+        data = json.loads(raw)
+        data = [data] if isinstance(data, dict) else data
+        mods = [{"slot": d.get("DeviceLocator"), "bank": d.get("BankLabel"),
+                 "capacity_gb": round((d.get("Capacity") or 0) / 2**30, 2),
+                 "speed_mts": d.get("Speed"), "configured_mts": d.get("ConfiguredClockSpeed"),
+                 "manufacturer": (d.get("Manufacturer") or "").strip(), "part": (d.get("PartNumber") or "").strip(),
+                 "smbios_type": d.get("SMBIOSMemoryType")} for d in data]
+        return {"n_modules": len(mods), "installed_gb": round(sum(m["capacity_gb"] for m in mods), 2), "modules": mods}
+    if system == "Linux" and shutil.which("dmidecode") and os.geteuid() == 0:
+        return {"dmidecode": _run(["dmidecode", "-t", "memory"], timeout=30)[:4000]}
+    return {"note": "module details not collected on this platform"}
+
+
 def memory_info():
     import psutil
     vm = psutil.virtual_memory()
-    return {"total_gb": round(vm.total / 2**30, 2), "available_gb": round(vm.available / 2**30, 2)}
+    return {"total_gb": round(vm.total / 2**30, 2), "available_gb": round(vm.available / 2**30, 2),
+            "modules": _safe(memory_modules)}
 
 
 def disk_info(path="."):
@@ -75,7 +98,20 @@ def power_info():
     except Exception as e:  # noqa: BLE001   (e.g. Colab has no /sys/class/power_supply)
         info["battery"] = f"unavailable: {type(e).__name__}"
     if platform.system() == "Windows":
-        info["windows_power_scheme"] = _safe(_run, "powercfg /getactivescheme")
+        info["windows_power_scheme"] = _safe(_run, "powercfg /getactivescheme")      # base plan only; stays 'Balanced' on Windows 11
+        # The Windows 11 'Power mode' slider is an overlay on the plan and is NOT shown by the line above. It is stored in the
+        # registry as a GUID; the labels below are the commonly documented ones and are UNVERIFIED by the author, so the raw GUID is
+        # always kept.  An empty value usually means the default overlay (Balanced).
+        raw = {}
+        for name in ("ActiveOverlayAcPowerScheme", "ActiveOverlayDcPowerScheme"):
+            raw[name] = _safe(_run, ["powershell", "-NoProfile", "-Command",
+                "(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes' "
+                f"-ErrorAction SilentlyContinue).{name}"])
+        labels = {"ded574b5-45a0-4f42-8737-46345c09c238": "Best performance (believed)",
+                  "961cc777-2547-4f9d-8174-7d86181b8a7a": "Best power efficiency (believed)",
+                  "00000000-0000-0000-0000-000000000000": "Balanced (believed)"}
+        info["windows_power_mode_overlay"] = {k: {"raw": v, "label": labels.get(str(v).strip().lower(), "unknown or default")}
+                                              for k, v in raw.items()}
     return info
 
 
@@ -110,9 +146,14 @@ def nvidia_smi():
 
 
 def git_commit(path="."):
+    """Commit hash, with '+uncommitted' appended if the working tree has changes (so the hash is not over-trusted)."""
     try:
         r = subprocess.run(["git", "-C", path, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=15)
-        return r.stdout.strip() if r.returncode == 0 else None
+        if r.returncode != 0:
+            return None
+        h = r.stdout.strip()
+        st = subprocess.run(["git", "-C", path, "status", "--porcelain"], capture_output=True, text=True, timeout=15)
+        return h + ("+uncommitted" if st.stdout.strip() else "")
     except Exception:  # noqa: BLE001
         return None
 

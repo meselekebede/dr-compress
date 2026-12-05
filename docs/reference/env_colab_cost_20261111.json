@@ -1,0 +1,63 @@
+{
+  "tag": "colab_cost",
+  "timestamp_utc": "2026-11-11T10:21:48.486524+00:00",
+  "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "python": "3.13.16 (main, Oct  1 2026, 15:40:24) [GCC 13.3.0]",
+  "cpu": {
+    "platform_processor": "x86_64",
+    "machine": "x86_64",
+    "physical_cores": 1,
+    "logical_cpus": 2,
+    "psutil_freq_mhz": {
+      "current": 2000.156,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "model_name": "Intel(R) Xeon(R) CPU @ 2.00GHz"
+  },
+  "memory": {
+    "total_gb": 12.67,
+    "available_gb": 9.52
+  },
+  "disk": {
+    "path": "/content",
+    "total_gb": 112.6,
+    "free_gb": 112.5
+  },
+  "power": {
+    "battery": "unavailable: FileNotFoundError"
+  },
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "transformers": "5.22.1",
+    "sentence-transformers": "5.7.0",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "psutil": "5.9.5",
+    "ir-measures": "0.4.3",
+    "ir-datasets": "0.6.3",
+    "pytrec-eval-terrier": "0.5.11",
+    "datasets": "4.8.5",
+    "accelerate": "1.15.0",
+    "safetensors": "0.8.0",
+    "tokenizers": "0.23.3"
+  },
+  "torch": {
+    "version": "2.14.1+cu130",
+    "num_threads": 1,
+    "num_interop_threads": 1,
+    "mkldnn_available": true,
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "gpu_name": "Tesla T4",
+    "gpu_memory_gb": 14.56
+  },
+  "nvidia_smi": "Tesla T4, 15360 MiB, 580.82.07",
+  "env_vars": {
+    "OMP_NUM_THREADS": null,
+    "MKL_NUM_THREADS": null,
+    "CUDA_VISIBLE_DEVICES": null
+  },
+  "git_commit": null,
+  "pip_freeze_sha256": "fd7f42727451092707871ed1bfcc3567a15a328bae3f68d83f40a7b6fc67670e"
+}

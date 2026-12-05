@@ -2,7 +2,7 @@
 
 Companion repository for the MSc thesis *Optimizing Dense Retrieval Models through Knowledge Distillation and Pruning for Resource-Constrained Environments* (Addis Ababa University). It holds the training, compression, evaluation, CPU-benchmark and demo code. Thesis text, data and results are kept outside the repository.
 
-**Status (7 Nov 2026):** only the pilot kit (`pilot/`) exists and has been run. Everything else is empty scaffolding. Nothing in `src/` has been implemented or tested yet.
+**Status (5 Dec 2026):** the data, model, loss, training, pruning, retrieval and CPU-benchmark modules exist in `src/dr_compress/` with tests in `tests/`; the experiment design is in `configs/experiment.yaml` (provisional values are listed by the config loader and block a final run). The evaluation protocol was validated against a published result and the CPU sweeps have been run. No final training run has been made yet.
 
 ## Layout
 ```
@@ -18,7 +18,7 @@ pilot/             pilot kit of 14 Oct 2026 (env logging, CPU latency bench, IR 
 ```
 
 ## Environments
-- **CPU measurement** (final latency/memory numbers): Windows 11 laptop, i7-10610U, 4 cores/8 threads, 16 GB. Hardware details are recorded per run by `pilot/env_log.py`.
+- **CPU measurement** (final latency/memory numbers): Windows 11 laptop, i7-10610U, 4 cores/8 threads, 32 GB installed (16 GB until the upgrade of Nov/Dec 2026). The deployment budget is still 16 GB and is checked by peak process memory. Hardware details are recorded per run by `pilot/env_log.py`.
 - **Training** (distillation, recovery fine-tuning): Google Colab GPU. Colab results are never used for latency claims.
 
 ## Setup (laptop, Windows)
@@ -34,4 +34,4 @@ python -m pytest
 Every run stores its config, seed, library versions, environment log and git commit hash next to its metrics (in `../06_results/`). Final results come only from a tagged commit (`final-YYYYMMDD`). See `docs/reproducibility.md`.
 
 ## Licence
-Not chosen yet. Add a `LICENSE` file before the repository is made public.
+Apache License 2.0 (see `LICENSE`), as stated in Chapter 3 of the thesis. Data are not part of the repository and keep their own terms (MS MARCO is for non-commercial research use).
