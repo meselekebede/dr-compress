@@ -30,6 +30,8 @@ def main(argv=None) -> int:
     ap.add_argument("--batch-size", type=int, default=256)
     ap.add_argument("--no-fp16", action="store_true")
     ap.add_argument("--device", default=None)
+    ap.add_argument("--limit-passages", type=int, default=None,
+                    help="PIPELINE CHECK ONLY: use the first N passages; output goes to eval_partial_<N>/, never to eval/")
     a = ap.parse_args(argv)
 
     import torch
@@ -64,7 +66,11 @@ def main(argv=None) -> int:
     dev = torch.device(a.device) if a.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = pipeline.load_checkpoint(ck).to(dev)
     col = data.Collection(root / cfg["data"]["collection"], offsets_cache=root / "collection.offsets.npy")
-    results = evaluate.evaluate_checkpoint(model, sets, col, (ck.parent if ck.name == "final" else ck) / "eval", k=a.k,
+    base = ck.parent if ck.name == "final" else ck
+    if a.limit_passages:
+        col = evaluate.Limited(col, a.limit_passages)
+        print(f"PARTIAL collection ({len(col):,} passages): pipeline check only, not a result")
+    results = evaluate.evaluate_checkpoint(model, sets, col, base / (f"eval_partial_{a.limit_passages}" if a.limit_passages else "eval"), k=a.k,
                                            chunk_size=a.chunk_size, batch_size=a.batch_size, fp16=not a.no_fp16 and dev.type == "cuda",
                                            progress=lambda n, s: print(f"  {n:,} passages, {s:.0f} s", end="\r"))
     for name, r in results.items():

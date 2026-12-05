@@ -110,3 +110,15 @@ def test_stats_functions():
     assert lo < 0.2 < hi
     assert stats.holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
     assert stats.seed_summary([1.0])["sd"] is None
+
+
+def test_limited_collection(ctx, tmp_path):
+    c, col = ctx
+    out = pipeline.run_task(c, pipeline.parse_task("C1:minilm", c.cfg))
+    model = pipeline.load_checkpoint(out / "final")
+    lim = evaluate.Limited(col, 30)
+    assert len(lim) == 30 and sum(len(t) for _, t in lim.iter_chunks(16)) == 30
+    qs = {i: col.get(i) for i in range(10)}
+    res = evaluate.evaluate_set(model, "dev-small", qs, {str(i): {str(i): 1} for i in range(10)}, lim, tmp_path / "p", k=10,
+                                chunk_size=16, batch_size=8, fp16=False)
+    assert res["passages"] == 30

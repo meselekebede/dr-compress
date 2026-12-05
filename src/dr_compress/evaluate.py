@@ -33,6 +33,20 @@ SETS = {                                                       # name -> relevan
 }
 
 
+class Limited:
+    """The first ``n`` passages of a collection. ONLY for checking the pipeline: relevant passages outside the subset are missing, so the
+    metrics are not results and are written to a separate folder (see scripts/evaluate_run.py --limit-passages)."""
+
+    def __init__(self, collection, n: int):
+        self.c, self.n = collection, min(int(n), len(collection))
+
+    def __len__(self):
+        return self.n
+
+    def iter_chunks(self, chunk_size: int, start: int = 0, stop=None):
+        return self.c.iter_chunks(chunk_size, start=start, stop=self.n if stop is None else min(stop, self.n))
+
+
 def load_qrels(path, keep_zero: bool = False) -> dict[str, dict[str, int]]:
     """TREC qrels 'qid 0 pid rel' -> {qid: {pid: rel}}. Zero labels are dropped unless keep_zero."""
     qrels: dict[str, dict[str, int]] = {}
