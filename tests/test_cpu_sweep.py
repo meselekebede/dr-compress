@@ -14,7 +14,8 @@ def test_tiny_sweep_runs_and_is_consistent(tmp_path):
     assert r.returncode == 0, r.stderr
     rows = [json.loads(l) for l in out.read_text().splitlines()]
     assert len(rows) == 3
-    full, half, narrow = rows
+    by = {(r["grid_point"]["layers"], r["grid_point"]["ffn"], r["grid_point"]["heads"]): r for r in rows}   # points run in shuffled order
+    full, half, narrow = by[(6, None, None)], by[(3, None, None)], by[(6, 32, 2)]
     assert full["structure"]["n_layers"] == 6 and half["structure"]["n_layers"] == 3
     assert narrow["structure"]["heads"][0] == 2 and narrow["structure"]["ffn"][0] == 32
     assert half["params_non_embedding"] < full["params_non_embedding"] and narrow["params_non_embedding"] < full["params_non_embedding"]

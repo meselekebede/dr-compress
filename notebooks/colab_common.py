@@ -44,5 +44,6 @@ INSTALL = '''sh([sys.executable, '-m', 'pip', '-q', 'install', '-e', '.', 'pytre
 import torch
 assert torch.cuda.is_available(), 'No GPU: Runtime > Change runtime type > T4 GPU'
 print(torch.__version__, torch.cuda.get_device_name(0))
-sh([sys.executable, 'scripts/check_env.py'])
+import transformers, platform
+print('python', platform.python_version(), '| transformers', transformers.__version__, '| the laptop checklist (scripts/check_env.py) is not used on Colab')
 '''

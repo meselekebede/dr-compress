@@ -29,7 +29,7 @@ def test_final_run_refused_while_provisional_items_remain():
     (lambda c: c["configurations"]["C2"].update(prune=True), "must not prune"),
     (lambda c: c["configurations"]["C4"].update(phase1="contrastive"), "distils first"),
     (lambda c: c["pruning"]["levels"][0].update(keep_layers=[0, 1, 2, 3, 4, 5]), "strictly smaller"),
-    (lambda c: c["pruning"]["levels"][0].update(keep_layers=[0, 2, 5]), "differ in depth"),
+    (lambda c: c["pruning"]["levels"][0].update(keep_layers=[0, 3]), "differ in depth"),
     (lambda c: c["deployment"].update(memory_budget_gib=32), "16 GiB"),
     (lambda c: c["deployment"].update(installed_ram_gib_laptop=8), "below the budget"),
     (lambda c: c["evaluation"].update(tie_rule="other"), "conventions"),
