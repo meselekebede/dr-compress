@@ -36,6 +36,7 @@ else:
     r = subprocess.run(['git', '-C', '/content/repo', 'pull', '--ff-only'], capture_output=True, text=True)
     print((r.stdout + r.stderr).replace(tok or '\\0', '***')[-300:])
 os.chdir('/content/repo')
+sys.path[:0] = ['/content/repo/src', '/content/repo/pilot']      # so that this notebook's own Python can import dr_compress
 COMMIT = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
 print('repository at', COMMIT)
 '''
