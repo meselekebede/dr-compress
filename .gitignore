@@ -17,3 +17,8 @@ runs/
 logs/
 .env
 *.zip
+
+# editor backups
+*.bak
+*.bak[0-9]*
+*.bak_*

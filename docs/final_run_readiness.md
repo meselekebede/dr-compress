@@ -24,7 +24,7 @@ Rule: no expensive training run starts until items 1-4 pass. Nothing below has b
 
 ## Decisions and external dependencies
 - Advisor confirmation of the 4/2-layer levels and the Chapter 3 structure.
-- Paid Colab or not (estimate about 132 GPU-hours, about 165 with allowance; the estimate predates the 2-layer level and is now an upper bound).
+- Paid Colab or not (estimate updated 7 Dec 2026: about 154 T4-hours with the development runs at N=100,000 (about 106 at N=50,000), roughly 170-300 units or $17-30; see docs/decisions.md).
 - Interview dates and the two institutions (before thresholds are fixed).
 - The 1,706 training queries absent from the candidate file (count only; does not change the data).
 - Cause of the four-thread collapse and the between-session drift is not established; the final protocol avoids both by using one thread and in-process comparison.
