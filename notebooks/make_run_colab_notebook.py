@@ -102,7 +102,7 @@ for j in pts:
 """),
     ("markdown", "## 5. Evaluation on the full collection (8.84 M passages)\nOne model takes from about 0.4 h (2-layer MiniLM) to about 5 h (BERT-base): estimates from the measured speed, see the readiness notes. Finished sets are skipped; an interrupted retrieval resumes. The collection is encoded once for all sets listed."),
     ("code", """import glob
-SETS = ['dev-small']            # add 'trec-dl-2019', 'trec-dl-2020' when queries.<set>.tsv and qrels.<set>.tsv are on Drive
+SETS = ['dev-small', 'trec-dl-2019', 'trec-dl-2020']   # TREC DL files are on Drive (checked 19 Dec 2026)
 for d in sorted(glob.glob(f'{RUNS_ROOT}/seed{SEED}/*/C*')):
     if not os.path.exists(f'{d}/run_summary.json'):
         continue
