@@ -58,7 +58,7 @@ rc = sh(args); print('exit', rc)
 Fixes the PROVISIONAL learning rate. C1 DistilBERT for 10,000 steps at three learning rates, each in its own folder under `thesis_runs/dev/`, from a copy of the
 configuration that differs only in `lr` and `train_steps` (the text is edited, so the PROVISIONAL comments stay). Selection uses the loss and pairwise accuracy on the
 held-out validation triples, never dev-small. The table also gives the measured seconds per step, which replaces my 20-step estimate."""),
-    ("code", """LRS = ['1e-5', '2e-5', '5e-5']
+    ("code", """LRS = ['5e-6', '1e-5', '2e-5', '5e-5']   # 5e-6 added 20 Dec 2026 to bracket the best rate
 src = open('configs/experiment.yaml', encoding='utf-8').read()
 for lr in LRS:
     txt = src.replace('train_steps: 100000', 'train_steps: 10000').replace('lr: 2.0e-5', f'lr: {lr}')
