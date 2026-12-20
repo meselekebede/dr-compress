@@ -124,3 +124,13 @@ Advisor (17 Nov): conference and workshop papers may be cited (preprints still n
 - Library versions: Colab (transformers 5.24.0 on 5 Dec) and laptop (5.22.1) must match before the final runs; proposal: pin 5.24.0 on both and test loading a Colab-trained model on the laptop. Saved checkpoints can carry LayerNorm gamma/beta names; prune.load_pruned accepts both.
 - Verification: notebooks/full_test_colab.ipynb (35 checks). First complete run 5 Dec 2026: 34 of 35 passed; the failing check (triples vs 100,000 steps) was replaced by a comparison with the configured N.
 - Run cost (estimates; pilot step times 0.447/0.429/0.215/0.085 s for BERT/RoBERTa/DistilBERT/MiniLM; evaluation speeds scaled from 1,380 passages/s (DistilBERT, 4 layers) and 1,960 (MiniLM, 6 layers)): N=100,000: training 76 h + evaluation 41 h = 117 h; with 25% allowance 146 h; plus development runs 8 h = 154 h. N=50,000: about 106 h. Colab units: T4 rate uncertain (about 1.1 to 2 units/h from third-party sources; Colab's resource panel decides), 100 units cost 9.99 USD: about 170 to 300 units, 17 to 30 USD for 154 h. Replaces the 132 to 165 h estimate (which assumed 3 and 4 layer levels).
+
+## 20 Dec 2026: learning-rate development runs (DistilBERT C1, 10,000 steps, seed 42, constant LR after 1,000 warm-up steps)
+
+| lr | held-out loss | accuracy | margin | s/step (incl. validation and checkpoints) |
+|---|---|---|---|---|
+| 1e-5 | 0.1202 | 0.9668 | 6.692 | 0.253 |
+| 2e-5 | 0.1305 | 0.9668 | 6.792 | 0.255 |
+| 5e-5 | 0.1465 | 0.9531 | 6.508 | 0.269 |
+
+Rule written before the runs: lowest held-out loss at 10,000 steps. Result: 1e-5, which is the lowest value of the grid, so the optimum may lie below it; one run at 5e-6 is proposed to bracket it. One seed, one held-out set of about 1,000 triples (accuracy 0.9668 = 990 of 1,024 if the set has 1,024 triples; not confirmed from the config). Status: provisional until the bracketing run and advisor review. Note: the 2e-5 run was interrupted at step 5,000 by a Colab timeout (loss 0.1370 at that point) and resumed.
