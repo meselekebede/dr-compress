@@ -134,3 +134,15 @@ Advisor (17 Nov): conference and workshop papers may be cited (preprints still n
 | 5e-5 | 0.1465 | 0.9531 | 6.508 | 0.269 |
 
 Rule written before the runs: lowest held-out loss at 10,000 steps. Result: 1e-5, which is the lowest value of the grid, so the optimum may lie below it; one run at 5e-6 is proposed to bracket it. One seed, one held-out set of about 1,000 triples (accuracy 0.9668 = 990 of 1,024 if the set has 1,024 triples; not confirmed from the config). Status: provisional until the bracketing run and advisor review. Note: the 2e-5 run was interrupted at step 5,000 by a Colab timeout (loss 0.1370 at that point) and resumed.
+
+### Update, 20 Dec 2026: bracketing run and choice
+
+| lr | held-out loss | accuracy | margin | s/step |
+|---|---|---|---|---|
+| 5e-6 | 0.1294 | 0.9629 | 6.484 | 0.269 |
+| 1e-5 | 0.1202 | 0.9668 | 6.692 | 0.253 |
+| 2e-5 | 0.1305 | 0.9668 | 6.792 | 0.255 |
+| 5e-5 | 0.1465 | 0.9531 | 6.508 | 0.269 |
+
+Rule fixed before the 5e-6 run: choose 5e-6 only if its held-out loss is 0.110 or lower. It was 0.1294, so **lr = 1e-5** is chosen (provisional until advisor review). One seed, constant rate after 1,000 warm-up steps, 10,000 steps, DistilBERT C1. The loss differences between neighbouring rates (0.009 to 0.010) are small relative to what one seed on a small validation set can resolve, so the choice is "lowest observed loss", not a claim that 1e-5 is clearly better than 2e-5.
+Next: learning curve (4c) at 1e-5, 100,000 steps; then the 1%-per-10,000-steps rule fixes N.

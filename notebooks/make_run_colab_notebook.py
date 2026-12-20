@@ -87,7 +87,7 @@ for lr in LRS:
 One long run (C1 DistilBERT, 100,000 steps) with validation every 10,000 steps at the chosen learning rate. Because the schedule is warm-up and then constant, every shorter run is a
 prefix of this one, so N can be read from the curve: the point after which the validation loss no longer improves by more than a stated margin. Set `LR` to the winner of 4b.
 It is also a candidate for the real C1 baseline, but it is only used as the baseline if its settings are final when the run starts."""),
-    ("code", """LR = '2e-5'                # <- the winner of 4b
+    ("code", """LR = '1e-5'                # <- the winner of 4b (20 Dec 2026)
 txt = src.replace('lr: 2.0e-5', f'lr: {LR}').replace('training:\\n', 'training:\\n  valid_every: 10000\\n', 1)
 assert 'valid_every: 10000' in txt
 cfgp = '/content/dev_curve.yaml'; open(cfgp, 'w', encoding='utf-8').write(txt)
