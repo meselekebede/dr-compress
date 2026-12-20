@@ -133,7 +133,7 @@ Advisor (17 Nov): conference and workshop papers may be cited (preprints still n
 | 2e-5 | 0.1305 | 0.9668 | 6.792 | 0.255 |
 | 5e-5 | 0.1465 | 0.9531 | 6.508 | 0.269 |
 
-Rule written before the runs: lowest held-out loss at 10,000 steps. Result: 1e-5, which is the lowest value of the grid, so the optimum may lie below it; one run at 5e-6 is proposed to bracket it. One seed, one held-out set of about 1,000 triples (accuracy 0.9668 = 990 of 1,024 if the set has 1,024 triples; not confirmed from the config). Status: provisional until the bracketing run and advisor review. Note: the 2e-5 run was interrupted at step 5,000 by a Colab timeout (loss 0.1370 at that point) and resumed.
+Rule written before the runs: lowest held-out loss at 10,000 steps. Result: 1e-5, which is the lowest value of the grid, so the optimum may lie below it; one run at 5e-6 is proposed to bracket it. One seed, one held-out set of about 512 examples (inferred: 531 held-out examples, 16 full batches of 32; accuracy 0.9668 = 495/512; not confirmed from the log). Status: provisional until the bracketing run and advisor review. Note: the 2e-5 run was interrupted at step 5,000 by a Colab timeout (loss 0.1370 at that point) and resumed.
 
 ### Update, 20 Dec 2026: bracketing run and choice
 
