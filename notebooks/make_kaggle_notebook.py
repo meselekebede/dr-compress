@@ -14,17 +14,27 @@ from pathlib import Path
 CELLS = [
     ("markdown", """# Long runs on Kaggle (free GPU)
 
-**Before the first run** (notebook settings, right-hand panel): Accelerator = GPU (T4 is the type of our timing data; `T4 x2` also works, only one GPU is used),
-Internet = On (needs a phone-verified account), Add data = your private dataset with the `thesis_data` folder, Add-ons > Secrets = `GH_TOKEN`
-(only while the repository is private).
+The notebook has six code cells, each with a heading above it. Run them top to bottom (Run All), only changing `MODE` in cell 1.
 
-`MODE` (first code cell): `smoke` (20-step pipeline test and a speed test of 300 steps, about 15 minutes), `train` (the tasks in `TASKS`, with a time budget),
-`eval` (full-collection evaluation of the finished models in `TASKS`). Use **Save Version > Save & Run All** to run in the background: the browser can be closed.
+| Cell | What it does |
+|---|---|
+| 1 Settings | `MODE`, seed, time budget, tasks. The only cell you edit. |
+| 2 Setup | finds and copies the data to local disk, restores an earlier session's runs, clones the repository |
+| 3 Install | installs the packages, checks the GPU, writes the run configuration |
+| 4 Smoke test | only when `MODE = 'smoke'`: pipeline test, speed test, prints `SMOKE + SPEED: PASS/FAIL` |
+| 5 Train | only when `MODE = 'train'`: trains the `TASKS`, stops itself before the 12-hour limit |
+| 6 Evaluate | only when `MODE = 'eval'` |
+| (last) Status | trims finished phases, lists the runs and the disk use |
 
-**Hand-over between sessions.** At the end of a session everything in `/kaggle/working/thesis_runs` is saved as the output of the notebook version.
-For the next session open the notebook settings, Add data > Notebooks output files > your notebook; the setup cell finds `thesis_runs` there and copies it
-back, and every task continues from its last checkpoint (`resume.pt` is written every 1,000 steps). The output limit is 20 GB: the last cell trims finished phases.
+**Notebook settings (right-hand panel).** Accelerator: GPU T4 x2 (only one GPU is used). Internet: On. Input: your dataset `Thesis_dataset`.
+The repository is public, so no token is needed.
+
+**Hand-over between sessions.** Everything in `/kaggle/working/thesis_runs` is kept as the output of a saved version (Save Version > Save & Run All).
+To continue in a later session: attach that notebook's output (Add Input > Notebook Output Files > the notebook), then run cell 2. It prints
+`restoring earlier runs from ...` and, after a smoke test, `HANDOVER OK`. Every task then continues from its last checkpoint.
+The output limit is 20 GB; the last cell trims finished phases.
 """),
+    ("markdown", "## Cell 1: Settings (edit `MODE` here)"),
     ("code", """MODE = 'smoke'              # 'smoke' | 'train' | 'eval'
 SEED = 42
 BUDGET_HOURS = 11.0         # a Kaggle batch run that exceeds 12 h loses its output; training stops cleanly before that
@@ -33,6 +43,7 @@ TASKS = ['C0:bert']         # tasks in dependency order; see python scripts/run_
 CONFIG = 'configs/experiment.yaml'
 LR_OVERRIDE = None          # e.g. '1e-5' for a development configuration; the final configuration carries the chosen value
 """),
+    ("markdown", "## Cell 2: Setup (data copy, earlier runs, repository)"),
     ("code", """REPO_URL = "__REPO_URL__"
 import os, sys, subprocess, json, time, shutil, glob
 def sh(args, env=None, budget_s=None):
@@ -79,7 +90,9 @@ if prev and os.path.realpath(prev) != os.path.realpath('/kaggle/working/thesis_r
     print('restoring earlier runs from', prev)
     subprocess.run(['cp', '-rn', prev + '/.', '/kaggle/working/thesis_runs/'], check=True)
     mk = '/kaggle/working/thesis_runs/_handover_marker.json'
-    print('HANDOVER OK: earlier session found, marker', open(mk).read() if os.path.exists(mk) else 'MISSING (files restored, but no marker)')
+    print('HANDOVER OK, marker:', open(mk).read()) if os.path.exists(mk) else print('HANDOVER: files restored, but there is no marker (the earlier session was not a smoke test)')
+else:
+    print('HANDOVER: no earlier session attached (expected in the first session)')
 
 try:
     from kaggle_secrets import UserSecretsClient
@@ -97,6 +110,7 @@ sys.path[:0] = ['/kaggle/working/repo/src', '/kaggle/working/repo/pilot']
 COMMIT = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
 print('repository at', COMMIT)
 """),
+    ("markdown", "## Cell 3: Install packages, check the GPU, write the run configuration"),
     ("code", """sh([sys.executable, '-m', 'pip', '-q', 'install', '-e', '.', 'pytrec_eval-terrier', 'safetensors', 'pyyaml', 'psutil', f'transformers=={TRANSFORMERS}'])
 import torch, transformers, platform
 assert torch.cuda.is_available(), 'No GPU: notebook settings > Accelerator'
@@ -108,6 +122,7 @@ if LR_OVERRIDE:
 CFG_PATH = '/kaggle/working/run_config.yaml'; open(CFG_PATH, 'w', encoding='utf-8').write(cfg)
 BASE = ['python', 'scripts/run_experiment.py', '--config', CFG_PATH, '--data-root', DATA, '--triples-dir', TRIPLES, '--runs-root', RUNS, '--seed', str(SEED)]
 """),
+    ("markdown", "## Cell 4: Smoke test and speed test (`MODE = 'smoke'`)"),
     ("code", """if MODE == 'smoke':
     # 1) pipeline test with tiny N in a separate folder, on the real checkpoint of one student
     rc1 = sh(BASE + ['--smoke', '--task', 'C1:distilbert', '--smoke-steps', '20']); print('smoke exit', rc1)
@@ -124,15 +139,18 @@ BASE = ['python', 'scripts/run_experiment.py', '--config', CFG_PATH, '--data-roo
     # 3) write the hand-over marker: the next session (with this notebook's output attached) must print HANDOVER OK in the setup cell
     json.dump({'written': time.strftime('%Y-%m-%d %H:%M:%S'), 'commit': COMMIT[:8]}, open('/kaggle/working/thesis_runs/_handover_marker.json', 'w'))
     ok = (rc1 == 0 and rc2 == 0 and dt_s < 200)
+    shutil.rmtree('/kaggle/working/thesis_runs/speedtest', ignore_errors=True); shutil.rmtree(f'{RUNS}/_smoke', ignore_errors=True)   # test files are not needed later (about 3 GB)
     print('=' * 60); print('SMOKE + SPEED:', 'PASS' if ok else 'FAIL', '(speed limit 200 s; a first run on cold network data took 1111 s)')
-    print('Next: Save Version > Save & Run All, then open a new session, attach this notebook\\'s output (Add Input > Notebook Output Files) and run the setup cell: it must print HANDOVER OK.')
+    print('Next: Save Version > Save & Run All, then open a new session, attach this notebook\\'s output (Add Input > Notebook Output Files) and run cell 2 (Setup): it must print HANDOVER OK.')
 """),
+    ("markdown", "## Cell 5: Training (`MODE = 'train'`)"),
     ("code", """if MODE == 'train':
     args = BASE[:]
     for t in TASKS:
         args += ['--task', t]
     rc = sh(args, budget_s=BUDGET_HOURS * 3600); print('exit', rc)
 """),
+    ("markdown", "## Cell 6: Evaluation (`MODE = 'eval'`)"),
     ("code", """if MODE == 'eval':
     for d in sorted(glob.glob(f'{RUNS}/seed{SEED}/*/*')):
         if os.path.exists(f'{d}/run_summary.json'):
