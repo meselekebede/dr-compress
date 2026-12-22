@@ -58,9 +58,16 @@ def find_dir(name, depth=4):
             return os.path.join(root, name)
     return None
 
-TD = find_dir('thesis_data')
-assert TD, 'attach the dataset that contains the folder thesis_data (notebook settings > Add data)'
-DATA, TRIPLES = f'{TD}/msmarco_passage/raw', f'{TD}/train_triples'
+SRC = find_dir('msmarco_passage')       # works with or without the top folder thesis_data
+assert SRC, 'attach the dataset (notebook settings > Add Input > Your Datasets > Thesis_dataset); /kaggle/input holds: ' + str(os.listdir('/kaggle/input'))
+SRC = os.path.dirname(SRC)              # folder that contains msmarco_passage/ and train_triples/
+# the attached dataset is network-backed and random reads from it are about 15 times slower (measured: 3.7 s/step instead of 0.2);
+# copy it to local scratch first (about 10 s for 3.3 GB; /kaggle/temp is not kept between sessions and not counted in the 20 GB output)
+LOCAL = '/kaggle/temp/thesis_data'
+t0 = time.time()
+shutil.copytree(SRC, LOCAL, dirs_exist_ok=True, ignore=shutil.ignore_patterns('desktop.ini'))
+print('data copied from', SRC, 'to', LOCAL, 'in', round(time.time() - t0), 's')
+DATA, TRIPLES = f'{LOCAL}/msmarco_passage/raw', f'{LOCAL}/train_triples'
 RUNS = '/kaggle/working/thesis_runs/final'
 os.makedirs(RUNS, exist_ok=True)
 for p in (DATA, TRIPLES):
@@ -71,6 +78,8 @@ prev = find_dir('thesis_runs')
 if prev and os.path.realpath(prev) != os.path.realpath('/kaggle/working/thesis_runs'):
     print('restoring earlier runs from', prev)
     subprocess.run(['cp', '-rn', prev + '/.', '/kaggle/working/thesis_runs/'], check=True)
+    mk = '/kaggle/working/thesis_runs/_handover_marker.json'
+    print('HANDOVER OK: earlier session found, marker', open(mk).read() if os.path.exists(mk) else 'MISSING (files restored, but no marker)')
 
 try:
     from kaggle_secrets import UserSecretsClient
@@ -101,12 +110,22 @@ BASE = ['python', 'scripts/run_experiment.py', '--config', CFG_PATH, '--data-roo
 """),
     ("code", """if MODE == 'smoke':
     # 1) pipeline test with tiny N in a separate folder, on the real checkpoint of one student
-    rc = sh(BASE + ['--smoke', '--task', 'C1:distilbert', '--smoke-steps', '20']); print('smoke exit', rc)
-    # 2) speed test: 300 steps of C1 DistilBERT in a separate folder; compare sec_per_step with Colab T4 (about 0.22 s)
-    txt = open(CFG_PATH, encoding='utf-8').read().replace('train_steps: 100000', 'train_steps: 300')
+    rc1 = sh(BASE + ['--smoke', '--task', 'C1:distilbert', '--smoke-steps', '20']); print('smoke exit', rc1)
+    # 2) speed test: 300 steps of C1 DistilBERT in a separate folder (measured on Kaggle T4: about 70 s; Colab T4: about 0.22 s/step)
+    txt = open(CFG_PATH, encoding='utf-8').read()
+    import re
+    txt = re.sub(r'^(\\s*train_steps:\\s*)\\d+', lambda m: m.group(1) + '300', txt, count=1, flags=re.M)
     open('/kaggle/working/speed.yaml', 'w', encoding='utf-8').write(txt)
-    rc = sh(['python', 'scripts/run_experiment.py', '--config', '/kaggle/working/speed.yaml', '--data-root', DATA, '--triples-dir', TRIPLES,
-             '--runs-root', '/kaggle/working/thesis_runs/speedtest', '--seed', str(SEED), '--task', 'C1:distilbert']); print('speed test exit', rc)
+    t0 = time.time()
+    rc2 = sh(['python', 'scripts/run_experiment.py', '--config', '/kaggle/working/speed.yaml', '--data-root', DATA, '--triples-dir', TRIPLES,
+              '--runs-root', '/kaggle/working/thesis_runs/speedtest', '--seed', str(SEED), '--task', 'C1:distilbert'])
+    dt_s = time.time() - t0
+    print('speed test exit', rc2, '|', round(dt_s), 's for 300 steps incl. start-up and 2 validations')
+    # 3) write the hand-over marker: the next session (with this notebook's output attached) must print HANDOVER OK in the setup cell
+    json.dump({'written': time.strftime('%Y-%m-%d %H:%M:%S'), 'commit': COMMIT[:8]}, open('/kaggle/working/thesis_runs/_handover_marker.json', 'w'))
+    ok = (rc1 == 0 and rc2 == 0 and dt_s < 200)
+    print('=' * 60); print('SMOKE + SPEED:', 'PASS' if ok else 'FAIL', '(speed limit 200 s; a first run on cold network data took 1111 s)')
+    print('Next: Save Version > Save & Run All, then open a new session, attach this notebook\\'s output (Add Input > Notebook Output Files) and run the setup cell: it must print HANDOVER OK.')
 """),
     ("code", """if MODE == 'train':
     args = BASE[:]
