@@ -22,7 +22,7 @@ The notebook has six code cells, each with a heading above it. Run them top to b
 | 2 Setup | finds and copies the data to local disk, restores an earlier session's runs, clones the repository |
 | 3 Install | installs the packages, checks the GPU, writes the run configuration |
 | 4 Smoke test | only when `MODE = 'smoke'`: pipeline test, speed test, prints `SMOKE + SPEED: PASS/FAIL` |
-| 5 Train | only when `MODE = 'train'`: trains the `TASKS`, stops itself before the 12-hour limit |
+| 4b Budget test | only when `MODE = 'budget_test'`: stops a short run with a time budget, then resumes it (about 10 minutes) |\n| 5 Train | only when `MODE = 'train'`: trains the `TASKS`, stops itself before the 12-hour limit |
 | 6 Evaluate | only when `MODE = 'eval'` |
 | (last) Status | trims finished phases, lists the runs and the disk use |
 
@@ -35,7 +35,7 @@ To continue in a later session: attach that notebook's output (Add Input > Noteb
 The output limit is 20 GB; the last cell trims finished phases.
 """),
     ("markdown", "## Cell 1: Settings (edit `MODE` here)"),
-    ("code", """MODE = 'smoke'              # 'smoke' | 'train' | 'eval'
+    ("code", """MODE = 'smoke'              # 'smoke' | 'budget_test' | 'train' | 'eval'
 SEED = 42
 BUDGET_HOURS = 11.0         # a Kaggle batch run that exceeds 12 h loses its output; training stops cleanly before that
 TRANSFORMERS = '5.24.0'     # PROVISIONAL version pin (decision log, 7 Dec 2026); the laptop must load Colab/Kaggle checkpoints identically
@@ -142,6 +142,25 @@ BASE = ['python', 'scripts/run_experiment.py', '--config', CFG_PATH, '--data-roo
     shutil.rmtree('/kaggle/working/thesis_runs/speedtest', ignore_errors=True); shutil.rmtree(f'{RUNS}/_smoke', ignore_errors=True)   # test files are not needed later (about 3 GB)
     print('=' * 60); print('SMOKE + SPEED:', 'PASS' if ok else 'FAIL', '(speed limit 200 s; a first run on cold network data took 1111 s)')
     print('Next: Save Version > Save & Run All, then open a new session, attach this notebook\\'s output (Add Input > Notebook Output Files) and run cell 2 (Setup): it must print HANDOVER OK.')
+"""),
+    ("markdown", "## Cell 4b: Budget stop and resume test (`MODE = 'budget_test'`)"),
+    ("code", """if MODE == 'budget_test':
+    # C1 DistilBERT, 2,000 steps, in its own folder. Run 1 is stopped by a 300 s budget (after the checkpoint at step 1,000, before step 2,000),
+    # run 2 must resume from that checkpoint and finish. This is what a 12-hour BERT run does at the 11-hour budget.
+    import re
+    txt = open(CFG_PATH, encoding='utf-8').read()
+    txt = re.sub(r'^(\\s*train_steps:\\s*)\\d+', lambda m: m.group(1) + '2000', txt, count=1, flags=re.M)
+    open('/kaggle/working/bt.yaml', 'w', encoding='utf-8').write(txt)
+    BT_ROOT = '/kaggle/working/thesis_runs/budgettest'
+    shutil.rmtree(BT_ROOT, ignore_errors=True)
+    cmd = ['python', 'scripts/run_experiment.py', '--config', '/kaggle/working/bt.yaml', '--data-root', DATA, '--triples-dir', TRIPLES,
+           '--runs-root', BT_ROOT, '--seed', str(SEED), '--task', 'C1:distilbert']
+    print('--- run 1: stopped by a 300 s budget'); rc1 = sh(cmd, budget_s=300)
+    print('--- run 2: must print "resumed at step 1000" (or a later multiple of 1,000) and finish'); rc2 = sh(cmd)
+    summ = glob.glob(f'{BT_ROOT}/seed*/*/C1/run_summary.json')
+    ok = bool(summ) and rc2 == 0
+    print('=' * 60); print('BUDGET STOP + RESUME:', 'PASS' if ok else 'FAIL', '(also check that run 2 printed "resumed at step")')
+    shutil.rmtree(BT_ROOT, ignore_errors=True)
 """),
     ("markdown", "## Cell 5: Training (`MODE = 'train'`)"),
     ("code", """if MODE == 'train':

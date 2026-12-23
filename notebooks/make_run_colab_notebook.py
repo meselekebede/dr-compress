@@ -88,6 +88,7 @@ One long run (C1 DistilBERT, 100,000 steps) with validation every 10,000 steps a
 prefix of this one, so N can be read from the curve: the point after which the validation loss no longer improves by more than a stated margin. Set `LR` to the winner of 4b.
 It is also a candidate for the real C1 baseline, but it is only used as the baseline if its settings are final when the run starts."""),
     ("code", """LR = '1e-5'                # <- the winner of 4b (20 Dec 2026)
+src = open('configs/experiment.yaml', encoding='utf-8').read()      # (also defined in 4b; repeated so that 4c runs after a restart)
 txt = src.replace('lr: 2.0e-5', f'lr: {LR}').replace('training:\\n', 'training:\\n  valid_every: 10000\\n', 1)
 assert 'valid_every: 10000' in txt
 cfgp = '/content/dev_curve.yaml'; open(cfgp, 'w', encoding='utf-8').write(txt)
@@ -99,6 +100,35 @@ sh(['python', 'scripts/run_experiment.py', '--config', cfgp, '--data-root', DATA
 pts = [json.loads(l) for l in open(logp) if '"valid"' in l]
 for j in pts:
     print(f"step {j['step']:>7,}  valid loss {j['valid']['loss']:.4f}  acc {j['valid']['acc']:.4f}  margin {j['valid']['margin']:.3f}")
+"""),
+    ("markdown", """## 4d. Learning curve: effectiveness at 50,000 and 100,000 steps (decides N)
+The validation loss of 4c is too noisy to decide N (about 512 held-out examples: the loss varies by about 9% between neighbouring points, the rule asked for 1%).
+The decision therefore uses MRR@10 on dev-small (6,980 queries, full collection) of the two checkpoints saved by 4c, compared with the paired randomisation test.
+Rule, fixed BEFORE any MRR@10 of these checkpoints is computed (`MARGIN` is PROVISIONAL until the advisor confirms it): N = 50,000 if MRR@10(100k) - MRR@10(50k) < MARGIN, otherwise N = 100,000.
+Run 4c first until it prints that step 100,000 is reached (it resumes from its last checkpoint after a disconnect). Each evaluation encodes 8.84 M passages and is resumable."""),
+    ("code", """CURVE = f'{ROOT}/thesis_runs/dev/curve/seed42/distilbert/C1/phase1'
+for ck in ('model_step50000', 'model_step100000'):
+    if not os.path.isdir(f'{CURVE}/{ck}'):
+        print(ck, 'does not exist yet: finish 4c first'); continue
+    if os.path.exists(f'{CURVE}/{ck}/eval/dev-small_metrics.json'):
+        print(ck, 'already evaluated'); continue
+    print('evaluating', ck)
+    rc = sh(['python', 'scripts/evaluate_run.py', '--run', f'{CURVE}/{ck}', '--data-root', DATA, '--sets', 'dev-small'])
+    print(ck, 'exit', rc)
+"""),
+    ("code", """import numpy as np
+from dr_compress import stats, evaluate
+MARGIN = 0.005        # PROVISIONAL: smallest MRR@10 gain that justifies 100,000 instead of 50,000 steps (advisor to confirm; fixed before the evaluation)
+qrels = evaluate.load_qrels(f'{DATA}/qrels.dev.small.tsv')
+def run_of(ck):
+    z = np.load(f'{CURVE}/{ck}/eval/dev-small_top1000.npz')
+    return evaluate.run_from_arrays(z['qids'], z['scores'], z['pids'])
+a = stats.per_query_scores(run_of('model_step100000'), qrels, 'MRR@10')
+b = stats.per_query_scores(run_of('model_step50000'), qrels, 'MRR@10')
+r = stats.compare(a, b)
+print(f"MRR@10  100k: {r['mean_a']:.4f}   50k: {r['mean_b']:.4f}   difference (100k - 50k): {r['diff']:+.4f}   95% CI [{r['ci95'][0]:+.4f}, {r['ci95'][1]:+.4f}]   p = {r['p_randomization']:.4f}   n = {r['n_queries']}")
+print('rule:', 'N = 100,000 (gain >= MARGIN)' if r['diff'] >= MARGIN else 'N = 50,000 (gain < MARGIN)', f'| MARGIN = {MARGIN}')
+json.dump(r, open(f'{CURVE}/n_decision.json', 'w'), indent=1, default=float)
 """),
     ("markdown", "## 5. Evaluation on the full collection (8.84 M passages)\nOne model takes from about 0.4 h (2-layer MiniLM) to about 5 h (BERT-base): estimates from the measured speed, see the readiness notes. Finished sets are skipped; an interrupted retrieval resumes. The collection is encoded once for all sets listed."),
     ("code", """import glob
