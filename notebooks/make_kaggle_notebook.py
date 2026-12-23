@@ -22,7 +22,7 @@ The notebook has six code cells, each with a heading above it. Run them top to b
 | 2 Setup | finds and copies the data to local disk, restores an earlier session's runs, clones the repository |
 | 3 Install | installs the packages, checks the GPU, writes the run configuration |
 | 4 Smoke test | only when `MODE = 'smoke'`: pipeline test, speed test, prints `SMOKE + SPEED: PASS/FAIL` |
-| 4b Budget test | only when `MODE = 'budget_test'`: stops a short run with a time budget, then resumes it (about 10 minutes) |\n| 5 Train | only when `MODE = 'train'`: trains the `TASKS`, stops itself before the 12-hour limit |
+| 4b Budget test | only when `MODE = 'budget_test'`: stops a short run with a time budget, then resumes it (about 10 minutes) |\n| 4c Resume check | only when `MODE = 'resume_check'`: is a resumed run identical to an uninterrupted one? (about 20 minutes) |\n| 5 Train | only when `MODE = 'train'`: trains the `TASKS`, stops itself before the 12-hour limit |
 | 6 Evaluate | only when `MODE = 'eval'` |
 | (last) Status | trims finished phases, lists the runs and the disk use |
 
@@ -35,7 +35,7 @@ To continue in a later session: attach that notebook's output (Add Input > Noteb
 The output limit is 20 GB; the last cell trims finished phases.
 """),
     ("markdown", "## Cell 1: Settings (edit `MODE` here)"),
-    ("code", """MODE = 'smoke'              # 'smoke' | 'budget_test' | 'train' | 'eval'
+    ("code", """MODE = 'smoke'              # 'smoke' | 'budget_test' | 'resume_check' | 'train' | 'eval'
 SEED = 42
 BUDGET_HOURS = 11.0         # a Kaggle batch run that exceeds 12 h loses its output; training stops cleanly before that
 TRANSFORMERS = '5.24.0'     # PROVISIONAL version pin (decision log, 7 Dec 2026); the laptop must load Colab/Kaggle checkpoints identically
@@ -161,6 +161,42 @@ BASE = ['python', 'scripts/run_experiment.py', '--config', CFG_PATH, '--data-roo
     ok = bool(summ) and rc2 == 0
     print('=' * 60); print('BUDGET STOP + RESUME:', 'PASS' if ok else 'FAIL', '(also check that run 2 printed "resumed at step")')
     shutil.rmtree(BT_ROOT, ignore_errors=True)
+"""),
+    ("markdown", "## Cell 4c: Is a resumed run identical to an uninterrupted one? (`MODE = 'resume_check'`)"),
+    ("code", """if MODE == 'resume_check':
+    # Run A: C1 DistilBERT, 2,000 steps, uninterrupted. Run B: the same, stopped by a 300 s budget after its step-1,000 checkpoint and resumed.
+    # Same configuration, seed and data, so any difference comes from the resume (or from GPU nondeterminism, which run A cannot separate from it:
+    # see the note printed at the end). Learning rate is the one in the configuration file (not the final one): only the comparison matters.
+    import re
+    txt = open(CFG_PATH, encoding='utf-8').read()
+    txt = re.sub(r'^(\\s*train_steps:\\s*)\\d+', lambda m: m.group(1) + '2000', txt, count=1, flags=re.M)
+    open('/kaggle/working/rc.yaml', 'w', encoding='utf-8').write(txt)
+    def cmd_for(root):
+        return ['python', 'scripts/run_experiment.py', '--config', '/kaggle/working/rc.yaml', '--data-root', DATA, '--triples-dir', TRIPLES,
+                '--runs-root', root, '--seed', str(SEED), '--task', 'C1:distilbert']
+    RA, RB = '/kaggle/working/thesis_runs/resume_A', '/kaggle/working/thesis_runs/resume_B'
+    for r in (RA, RB):
+        shutil.rmtree(r, ignore_errors=True)
+    print('--- run A: uninterrupted'); sh(cmd_for(RA))
+    print('--- run B, part 1: stopped by a 300 s budget'); sh(cmd_for(RB), budget_s=300)
+    print('--- run B, part 2: resumes'); sh(cmd_for(RB))
+    def rows(root):
+        f = glob.glob(f'{root}/seed*/distilbert/C1/phase1/log.jsonl')[0]
+        return [json.loads(l) for l in open(f) if l.strip()]
+    A, B = rows(RA), rows(RB)
+    va = {r['step']: r['valid'] for r in A if 'valid' in r}; vb = {r['step']: r['valid'] for r in B if 'valid' in r}
+    ta = {r['step']: r['loss'] for r in A if 'loss' in r}; tb = {r['step']: r['loss'] for r in B if 'loss' in r}
+    print('=' * 60)
+    for st in sorted(set(va) & set(vb)):
+        print(f"step {st}: valid loss A {va[st]['loss']:.6f}  B {vb[st]['loss']:.6f}  diff {vb[st]['loss'] - va[st]['loss']:+.2e}   acc A {va[st]['acc']:.4f} B {vb[st]['acc']:.4f}")
+    for st in (1100, 1500, 2000):
+        if st in ta and st in tb:
+            print(f"step {st}: train loss (mean of the last 100) A {ta[st]:.6f}  B {tb[st]:.6f}  diff {tb[st] - ta[st]:+.2e}")
+    d2 = abs(vb[2000]['loss'] - va[2000]['loss']) if 2000 in va and 2000 in vb else None
+    print('RESUME CHECK:', 'IDENTICAL (diff < 1e-6): resuming is exact' if d2 is not None and d2 < 1e-6 else f'DIFFERENT (valid-loss diff at step 2000 = {d2}): a resume changes the result slightly; record it as a limit',
+          '| note: if A and B differ, run A twice would show whether plain GPU nondeterminism alone does it')
+    for r in (RA, RB):
+        shutil.rmtree(r, ignore_errors=True)
 """),
     ("markdown", "## Cell 5: Training (`MODE = 'train'`)"),
     ("code", """if MODE == 'train':
