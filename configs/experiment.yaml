@@ -1,14 +1,15 @@
 # Main experiment design (Chapter 3). One file defines the whole design; per-run configs (E*.yaml) are derived from it and
-# committed before each run. Every value marked PROVISIONAL is open until the stated decision is taken; the loader lists them.
+# committed before each run. A value that is still open carries the marker in capitals; the loader lists those lines and a final run refuses to start while any remains.
+# Status 23 Dec 2026: every value is settled except N (design.train_steps), which waits for the learning-curve comparison (decisions.md, 23 Dec 2026).
 # Status 1 Dec 2026: written, not yet used by any final run.
 design:
   name: main-symmetric
-  seeds: [42]                     # PROVISIONAL: one seed; three on the primary pairing if the GPU budget allows
-  train_steps: 100000             # N. PROVISIONAL: fixed by the learning-curve test
+  seeds: [42]                     # settled 23 Dec 2026: one seed for the 28-model matrix; C1 and C2 of bert->distilbert are repeated with seeds 43 and 44 (run_experiment.py --seed) to measure the seed spread
+  train_steps: 100000             # N. PROVISIONAL: fixed by the MRR@10 comparison of the 50k and 100k checkpoints (notebook 4d; margin 0.005)
   batch_size: 32
   max_query_len: 32
   max_passage_len: 128
-  pooling: mean                   # PROVISIONAL (fixed once after the development-subset runs)
+  pooling: mean                   # settled 23 Dec 2026: used in every development run; identical for all models; not a studied variable
   normalize: true
   scale: 20.0
 
@@ -30,8 +31,8 @@ data:
   top1000_lists_used_for_negatives: true
 
 training:
-  lr: 2.0e-5                      # PROVISIONAL (placeholder until the development runs)
-  warmup_steps: 1000              # PROVISIONAL
+  lr: 1.0e-5                      # settled 23 Dec 2026: lowest held-out loss of 5e-6, 1e-5, 2e-5, 5e-5 (rule fixed before the runs); chosen on DistilBERT, used for all models
+  warmup_steps: 1000              # settled 23 Dec 2026: fixed number of steps (not a fraction of N) so that shorter runs are prefixes; stable at every rate tried
   weight_decay: 0.01
   grad_clip: 1.0
   fp16: true
@@ -41,9 +42,9 @@ training:
 pruning:
   criterion: first_order_sensitivity        # Michel et al. 2019 for heads; same quantity for FFN neurons
   calibration_triples: 10000
-  selection: global                         # global | per_layer ; PROVISIONAL
+  selection: global                         # global | per_layer ; settled 23 Dec 2026: used only by the secondary (width) method; layer removal has no selection rule
   primary_method: layer_removal
-  secondary_method: width_removal           # FFN neurons and heads; PROVISIONAL (kept only if the CPU sweep shows a speed-up)
+  secondary_method: width_removal           # FFN neurons and heads; settled 23 Dec 2026: C3 only, level L1 parameter count, both students (2 extra models); run only if the CPU sweep shows a speed-up
   levels:                                   # L = 2. Set from the CPU sweep (sweep3, 2 Dec 2026, 1 thread, minimum over rounds): latency falls
                                             # almost in step with layers kept, so levels are 4 and 2 of 6 layers (about 2/3 and 1/3 of the time).
                                             # First and last layer kept (Wang and Lyu); confirm after the advisor meeting.
@@ -70,7 +71,8 @@ deployment:
   memory_budget_gib: 16                     # enforced by measuring peak process memory, not by the installed RAM (32 GB on the laptop)
   installed_ram_gib_laptop: 32
   threads: [1, 4]
-  max_median_query_latency_ms_at_4_threads: 25     # OBSOLETE: four-thread timings were unusable in sweep3 (2 Dec); to be redefined at one thread and relative to the teacher, after the baseline timings and the interviews
-  min_fraction_of_teacher_mrr10: 0.90              # PROVISIONAL
-  latency: {warmup: 20, repeats: 1000}             # PROVISIONAL; precedent: 1,020 runs with 20 discarded (Cohen et al.)
-  cpu_sweep: {sub_collection_sizes: [100000, 1000000]}   # PROVISIONAL
+  max_median_query_latency_fraction_of_teacher_1thread: 0.50   # settled 23 Dec 2026; replaces the absolute 25 ms at four threads (four-thread timings were unusable in sweep3); 25 / 48.9 ms was about 0.51
+  min_fraction_of_teacher_mrr10: 0.90              # settled 23 Dec 2026 as a reporting rule; 0.85 and 0.95 are reported as sensitivity checks
+  min_fraction_sensitivity: [0.85, 0.95]
+  latency: {warmup: 20, repeats: 1000}             # settled 23 Dec 2026; precedent: 1,020 runs with 20 discarded (Cohen et al.); a few minutes per model
+  cpu_sweep: {sub_collection_sizes: [100000, 1000000]}   # settled 23 Dec 2026: full 768-d index (8.84 M) is about 27 GB > 16 GB budget; exact search is linear in size, the full size is an extrapolation

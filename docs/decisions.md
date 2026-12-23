@@ -146,3 +146,24 @@ Rule written before the runs: lowest held-out loss at 10,000 steps. Result: 1e-5
 
 Rule fixed before the 5e-6 run: choose 5e-6 only if its held-out loss is 0.110 or lower. It was 0.1294, so **lr = 1e-5** is chosen (provisional until advisor review). One seed, constant rate after 1,000 warm-up steps, 10,000 steps, DistilBERT C1. The loss differences between neighbouring rates (0.009 to 0.010) are small relative to what one seed on a small validation set can resolve, so the choice is "lowest observed loss", not a claim that 1e-5 is clearly better than 2e-5.
 Next: learning curve (4c) at 1e-5, 100,000 steps; then the 1%-per-10,000-steps rule fixes N.
+
+## 23 December 2026: provisional values settled (all except N)
+
+Settled by the student with the reasons below, without waiting for the advisor; each can be reopened, but none was chosen to suit a result.
+
+| Item | Value | Reason |
+|---|---|---|
+| lr | 1e-5 | Lowest held-out loss of a four-rate grid (5e-6, 1e-5, 2e-5, 5e-5), rule fixed before the runs; chosen on DistilBERT, used for all models (limit stated in Chapter 3). |
+| warm-up | 1,000 steps | Fixed number of steps so that shorter runs are prefixes of longer ones; stable at every rate tried; repeated after pruning (new optimiser). |
+| pooling | mean | Used in every development run (changing it invalidates them); identical for all 28 models; not a studied variable. Design of Sentence-BERT (Reimers and Gurevych, EMNLP 2019, DOI 10.18653/v1/D19-1410). |
+| seeds | one for the matrix; C1 and C2 of bert->distilbert with seeds 43 and 44 | Three seeds for all models would be about 460 T4-hours. Four extra runs (about 28 h at N = 100k) give the seed spread; smaller differences are not interpreted (Reimers and Gurevych, EMNLP 2017, DOI 10.18653/v1/D17-1035). |
+| selection | global | Used only by the width method; layer removal has no selection rule. |
+| secondary method | width removal, C3 only, level L1 parameter count, both students (2 models), only if the CPU sweep shows a speed-up | A full second family would raise the pruned models from 20 to 40; the narrow comparison keeps the design rule "depth before width" testable. |
+| min fraction of teacher MRR@10 | 0.90 (reporting rule); 0.85 and 0.95 as sensitivity | Published losses of 1-10 per cent (KALE) and 95-97 per cent retention (USTAD); no conclusion rests on one value. |
+| latency threshold | at most 50 per cent of the teacher's median single-thread query-encoding latency | Replaces 25 ms at four threads (four-thread timings unusable); keeps the old ratio (25 / 48.9 = 0.51); relative thresholds transfer to other processors. |
+| latency timing | 20 warm-up, 1,000 timed runs | Followed from Cohen et al.; a few minutes per model. |
+| CPU sweep sizes | 100,000 and 1,000,000 passages | Flat 768-d index of 8.84 M passages is about 27 GB, over the 16 GB budget; exact search is linear in size; the full size is an extrapolation. |
+
+Thresholds are fixed before the final runs and not moved after results; the interviews check their plausibility and do not gate the runs (Chapter 3 text changed accordingly).
+
+**N stays open, and the rule for it changed.** The held-out loss (about 512 examples) of the 100,000-step curve run varies by about 9 per cent between neighbouring points from 40,000 steps on (0.1177, 0.1063, 0.0999, 0.0833, 0.0945, 0.1064, 0.0934, 0.1025 at 10,000 ... 80,000), so the 1 per cent rule cannot be applied. New rule, fixed before any MRR@10 of these checkpoints exists: evaluate model_step50000 and model_step100000 on dev-small (full collection) and compare with the paired randomisation test; N = 50,000 if the gain at 100,000 steps is below 0.005 MRR@10, otherwise 100,000. The margin 0.005 is the student's choice (advisor to confirm). Colab stopped at about step 81,000 (usage limit); the run resumes from its checkpoint (notebook 4c, then 4d).
