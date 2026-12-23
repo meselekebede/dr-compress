@@ -22,7 +22,7 @@ The notebook has six code cells, each with a heading above it. Run them top to b
 | 2 Setup | finds and copies the data to local disk, restores an earlier session's runs, clones the repository |
 | 3 Install | installs the packages, checks the GPU, writes the run configuration |
 | 4 Smoke test | only when `MODE = 'smoke'`: pipeline test, speed test, prints `SMOKE + SPEED: PASS/FAIL` |
-| 4b Budget test | only when `MODE = 'budget_test'`: stops a short run with a time budget, then resumes it (about 10 minutes) |\n| 4c Resume check | only when `MODE = 'resume_check'`: is a resumed run identical to an uninterrupted one? (about 20 minutes) |\n| 5 Train | only when `MODE = 'train'`: trains the `TASKS`, stops itself before the 12-hour limit |
+| 4b Budget test | only when `MODE = 'budget_test'`: stops a short run with a time budget, then resumes it (about 10 minutes) |\n| 4c Resume check | only when `MODE = 'resume_check'`: is a resumed run identical to an uninterrupted one? (about 20 minutes) |\n| 4d Curve | only when `MODE = 'curve'` (clean 100,000-step learning-curve run, about 7 h) or `'curve_eval'` (MRR@10 of its 50,000- and 100,000-step checkpoints and the N rule) |\n| 5 Train | only when `MODE = 'train'`: trains the `TASKS`, stops itself before the 12-hour limit |
 | 6 Evaluate | only when `MODE = 'eval'` |
 | (last) Status | trims finished phases, lists the runs and the disk use |
 
@@ -35,7 +35,7 @@ To continue in a later session: attach that notebook's output (Add Input > Noteb
 The output limit is 20 GB; the last cell trims finished phases.
 """),
     ("markdown", "## Cell 1: Settings (edit `MODE` here)"),
-    ("code", """MODE = 'smoke'              # 'smoke' | 'budget_test' | 'resume_check' | 'train' | 'eval'
+    ("code", """MODE = 'smoke'              # 'smoke' | 'budget_test' | 'resume_check' | 'curve' | 'curve_eval' | 'train' | 'eval'
 SEED = 42
 BUDGET_HOURS = 11.0         # a Kaggle batch run that exceeds 12 h loses its output; training stops cleanly before that
 TRANSFORMERS = '5.24.0'     # PROVISIONAL version pin (decision log, 7 Dec 2026); the laptop must load Colab/Kaggle checkpoints identically
@@ -197,6 +197,43 @@ BASE = ['python', 'scripts/run_experiment.py', '--config', CFG_PATH, '--data-roo
           '| note: if A and B differ, run A twice would show whether plain GPU nondeterminism alone does it')
     for r in (RA, RB):
         shutil.rmtree(r, ignore_errors=True)
+"""),
+    ("markdown", "## Cell 4d: Clean learning-curve run and the rule for N (`MODE = 'curve'`, then `MODE = 'curve_eval'`)"),
+    ("code", """CURVE_ROOT = '/kaggle/working/thesis_runs/curve'
+CURVE = f'{CURVE_ROOT}/seed{SEED}/distilbert/C1/phase1'
+if MODE == 'curve':
+    # C1 DistilBERT, 100,000 steps, validation every 10,000, at the settled learning rate (configuration file), from step 0 with the settled warm-up.
+    # Stops itself at the time budget; run it again (with the earlier output attached) to continue. Checkpoints model_step50000 and model_step100000 are kept.
+    txt = open(CFG_PATH, encoding='utf-8').read()
+    assert 'valid_every' not in txt and 'training:\\n' in txt
+    txt = txt.replace('training:\\n', 'training:\\n  valid_every: 10000\\n', 1)
+    open('/kaggle/working/curve.yaml', 'w', encoding='utf-8').write(txt)
+    print([l for l in txt.splitlines() if l.strip().startswith(('lr:', 'warmup_steps:', 'train_steps:', 'valid_every:'))])
+    rc = sh(['python', 'scripts/run_experiment.py', '--config', '/kaggle/working/curve.yaml', '--data-root', DATA, '--triples-dir', TRIPLES,
+             '--runs-root', CURVE_ROOT, '--seed', str(SEED), '--task', 'C1:distilbert'], budget_s=BUDGET_HOURS * 3600)
+    print('exit', rc)
+    if os.path.exists(f'{CURVE}/log.jsonl'):
+        for l in open(f'{CURVE}/log.jsonl'):
+            if '"valid"' in l:
+                j = json.loads(l); print(f"step {j['step']:>7,}  valid loss {j['valid']['loss']:.4f}  acc {j['valid']['acc']:.4f}  margin {j['valid']['margin']:.3f}")
+"""),
+    ("code", """if MODE == 'curve_eval':
+    import numpy as np
+    from dr_compress import stats, evaluate
+    for ck in ('model_step50000', 'model_step100000'):
+        assert os.path.isdir(f'{CURVE}/{ck}'), f'{ck} missing: finish MODE = curve first'
+        if not os.path.exists(f'{CURVE}/{ck}/eval/dev-small_metrics.json'):
+            print('evaluating', ck); print(ck, 'exit', sh(['python', 'scripts/evaluate_run.py', '--run', f'{CURVE}/{ck}', '--data-root', DATA, '--sets', 'dev-small'], budget_s=BUDGET_HOURS * 3600))
+    MARGIN = 0.005    # fixed on 23 Dec 2026 BEFORE any MRR@10 of these checkpoints existed (decisions.md); advisor to confirm
+    qrels = evaluate.load_qrels(f'{DATA}/qrels.dev.small.tsv')
+    def run_of(ck):
+        z = np.load(f'{CURVE}/{ck}/eval/dev-small_top1000.npz')
+        return evaluate.run_from_arrays(z['qids'], z['scores'], z['pids'])
+    a = stats.per_query_scores(run_of('model_step100000'), qrels, 'MRR@10'); b = stats.per_query_scores(run_of('model_step50000'), qrels, 'MRR@10')
+    r = stats.compare(a, b)
+    print(f"MRR@10  100k: {r['mean_a']:.4f}   50k: {r['mean_b']:.4f}   difference (100k - 50k): {r['diff']:+.4f}   95% CI [{r['ci95'][0]:+.4f}, {r['ci95'][1]:+.4f}]   p = {r['p_randomization']:.4f}   n = {r['n_queries']}")
+    print('RULE:', 'N = 100,000 (gain >= MARGIN)' if r['diff'] >= MARGIN else 'N = 50,000 (gain < MARGIN)', f'| MARGIN = {MARGIN}')
+    json.dump(r, open(f'{CURVE}/n_decision.json', 'w'), indent=1, default=float)
 """),
     ("markdown", "## Cell 5: Training (`MODE = 'train'`)"),
     ("code", """if MODE == 'train':
