@@ -42,6 +42,8 @@ TRANSFORMERS = '5.24.0'     # PROVISIONAL version pin (decision log, 7 Dec 2026)
 TASKS = ['C0:bert']         # tasks in dependency order; see python scripts/run_experiment.py --plan
 CONFIG = 'configs/experiment.yaml'
 LR_OVERRIDE = None          # e.g. '1e-5' for a development configuration; the final configuration carries the chosen value
+FINAL = False               # True for the real run (MODE = 'train'): refuses to start while a PROVISIONAL marker remains in the configuration
+SMOKE_FULL = False          # True: the smoke test runs one task of every kind (C0 to C5, both levels, all four pairings) with 20 steps each
 """),
     ("markdown", "## Cell 2: Setup (data copy, earlier runs, repository)"),
     ("code", """REPO_URL = "__REPO_URL__"
@@ -120,12 +122,15 @@ cfg = open(CONFIG, encoding='utf-8').read()
 if LR_OVERRIDE:
     import re; cfg = re.sub(r'^(\\s*lr:\\s*)\\S+', lambda m: m.group(1) + LR_OVERRIDE, cfg, count=1, flags=re.M)
 CFG_PATH = '/kaggle/working/run_config.yaml'; open(CFG_PATH, 'w', encoding='utf-8').write(cfg)
-BASE = ['python', 'scripts/run_experiment.py', '--config', CFG_PATH, '--data-root', DATA, '--triples-dir', TRIPLES, '--runs-root', RUNS, '--seed', str(SEED)]
+BASE = ['python', 'scripts/run_experiment.py', '--config', CFG_PATH, '--data-root', DATA, '--triples-dir', TRIPLES, '--runs-root', RUNS, '--seed', str(SEED)] + (['--final'] if (FINAL and MODE == 'train') else [])
 """),
     ("markdown", "## Cell 4: Smoke test and speed test (`MODE = 'smoke'`)"),
     ("code", """if MODE == 'smoke':
     # 1) pipeline test with tiny N in a separate folder, on the real checkpoint of one student
-    rc1 = sh(BASE + ['--smoke', '--task', 'C1:distilbert', '--smoke-steps', '20']); print('smoke exit', rc1)
+    SMOKE_CHAIN = ['C0:bert', 'C0:roberta', 'C1:distilbert', 'C1:minilm', 'C2:bert:distilbert', 'C2:bert:minilm', 'C2:roberta:distilbert', 'C2:roberta:minilm',
+                   'C3:distilbert:L1', 'C3:minilm:L2', 'C4:bert:distilbert:L1', 'C4:roberta:minilm:L2', 'C5:bert:minilm:L1', 'C5:roberta:distilbert:L2']
+    smoke_tasks = SMOKE_CHAIN if SMOKE_FULL else ['C1:distilbert']
+    rc1 = sh(BASE + ['--smoke'] + [x for t in smoke_tasks for x in ('--task', t)] + ['--smoke-steps', '20']); print('smoke exit', rc1, '|', len(smoke_tasks), 'task(s)')
     # 2) speed test: 300 steps of C1 DistilBERT in a separate folder (measured on Kaggle T4: about 70 s; Colab T4: about 0.22 s/step)
     txt = open(CFG_PATH, encoding='utf-8').read()
     import re
@@ -237,6 +242,7 @@ if MODE == 'curve':
 """),
     ("markdown", "## Cell 5: Training (`MODE = 'train'`)"),
     ("code", """if MODE == 'train':
+    if not FINAL: print('WARNING: FINAL = False, so this run is exploratory and is not accepted as a result')
     args = BASE[:]
     for t in TASKS:
         args += ['--task', t]

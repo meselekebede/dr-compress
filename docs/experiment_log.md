@@ -91,3 +91,9 @@ Rough budget (assumes pruned model costs ~half its student; one seed, 2 levels):
 - 1 thread: usable. Within one process p95/median ~1.1, but the same configuration differs by up to ~40% between processes (e.g. DistilBERT full model 28.2 ms in rounds 1-3, 40.2 and 39.7 ms in rounds 0 and 4; probe shows two states ~28 and ~39 ms). Median ratios to the baseline are therefore unreliable (MiniLM 5 layers gave 1.19 of the 6-layer cost); the minimum over rounds is clean and linear in depth.
 - Min-over-rounds, 1 thread, latency relative to the full student. DistilBERT: 1L 0.18, 2L 0.34, 3L 0.50, 4L 0.67, 5L ~0.83; FFN 768 ~0.55; heads 3 ~0.78. MiniLM: 1L 0.17, 2L 0.37, 3L 0.57, 4L 0.68, 5L 0.92; FFN 384 ~0.66; heads 3 ~0.80.
 - 4 threads: NOT usable. Full DistilBERT 24 ms in round 0, then 101-120 ms; four-thread latency exceeds one-thread latency. Pinned to logical CPUs 0,2,4,6 (distinct cores). Cause not established (power/thermal limit under multi-core load and background sync are candidates, unverified).
+
+## 2026-12-24 (Kaggle T4): clean learning curve and MRR@10 of two checkpoints (development, not a result)
+- Commit 0920b26. C1 DistilBERT, seed 42, lr 1e-5, warm-up 1,000, 100,000 steps from step 0, validation every 10,000 steps: 22,476 s (6.24 h), 0.2237 s/step; final valid loss 0.0949, acc 0.9727, margin 7.907. Step-10,000 validation equals the clean Colab 4b run to the printed digits.
+- `curve_eval` (Kaggle version 4, same commit): full-collection dev-small, 6,980 queries, cross-check ok. model_step50000: MRR@10 0.2854, nDCG@10 0.3390, Recall@100 0.8006, Recall@1000 0.9350 (7,167 s). model_step100000: 0.2879, 0.3415, 0.8061, 0.9391 (7,157 s). Difference +0.0024, 95% CI [-0.0027, +0.0075], p = 0.3454. Rule: N = 50,000.
+- Peak output 1.7 GB. Not a result of the study; used only to fix N (decisions.md, 25 Dec 2026).
+
