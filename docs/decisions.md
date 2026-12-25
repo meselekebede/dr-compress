@@ -176,3 +176,23 @@ Two findings, both from logs, not from memory.
 2. **The Colab curve run (dev/curve) started at the placeholder learning rate.** Its log has lr 2e-5 for steps 100 to 1,600 (warm-up ramp to 2e-5, then constant), and lr 1e-5 only after a restart that resumed from the step-1,000 checkpoint. Its first 100 to 1,000 training losses equal those of the 2e-5 Kaggle runs exactly (1.7226 at step 100, 0.4652 at step 300, 0.2160 at step 1,000). So the weights at step 1,000 were reached with a warm-up to 2e-5, not to 1e-5. This probably explains why its validation loss at 10,000 steps (0.1177) differs from the clean 1e-5 development run (0.1202): the cause is not nondeterminism or resuming. The effect on the later curve is unknown and probably small, but the run does not follow the protocol written in Chapter 3, so it should not decide N.
 
 Consequence: N is decided from a clean run (Kaggle notebook modes `curve` then `curve_eval`: C1 DistilBERT, 100,000 steps from step 0 at the settled rate with validation every 10,000 steps, then MRR@10 of model_step50000 and model_step100000 on dev-small with the paired randomisation test; rule and margin 0.005 unchanged and fixed before any MRR@10 exists). The Colab run is kept as an exploratory record (its held-out-loss values above are exploratory).
+
+## 25 December 2026: N = 50,000
+
+Rule fixed on 23 December, before any MRR@10 of these checkpoints existed: N = 50,000 if MRR@10(100k) - MRR@10(50k) < 0.005, otherwise 100,000 (paired randomisation test and bootstrap CI over 6,980 dev-small queries, full collection).
+
+Run: Kaggle, clean C1 DistilBERT, seed 42, lr 1e-5, warm-up 1,000, 100,000 steps from step 0 (commit 0920b26; 6.24 h, 0.2237 s/step; the step-10,000 validation equals the clean Colab 4b run to the printed digits). Evaluation: Kaggle version 4, `curve_eval`, same commit.
+
+| Checkpoint | MRR@10 | nDCG@10 | Recall@100 | Recall@1000 | valid loss |
+|---|---|---|---|---|---|
+| 50,000 | 0.2854 | 0.3390 | 0.8006 | 0.9350 | 0.0951 |
+| 100,000 | 0.2879 | 0.3415 | 0.8061 | 0.9391 | 0.0949 |
+
+Difference (100k - 50k) +0.0024 MRR@10, 95% CI [-0.0027, +0.0075], p = 0.3454, n = 6,980. Both evaluations passed the cross-check (6,980 queries). Verdict of the rule: **N = 50,000**.
+
+Reading: the CI does not exclude a gain up to 0.0075, so the choice rests on the margin set in advance, not on a proof of no gain; Chapter 3 says so. Margin 0.005 is the student's choice, to be confirmed by the advisor. The Colab curve run (started at lr 2e-5) was not used. `train_steps: 50000` in the configuration; no PROVISIONAL marker remains, so `--final` is no longer refused for that reason. C1/C2 save the N/2 checkpoint at step 25,000.
+
+Cost (planning table scaled; training halves, evaluation does not): about 83 T4-hours for the 28 models (42 training, 41 evaluation), about 104 with the 25% allowance; the four seed replicates about 16 h. Check: the measured DistilBERT speed (6.24 h for 100k steps) is above the table's 4.15 h per student baseline; the table is to be re-derived from measured speeds before the schedule is fixed.
+
+Possible reuse: `model_step50000` of this run is exactly what a 50,000-step C1 DistilBERT run (seed 42) would give (constant rate after warm-up). Not yet used as the final C1; the pipeline expects a `final/` folder.
+

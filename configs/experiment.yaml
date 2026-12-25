@@ -1,11 +1,11 @@
 # Main experiment design (Chapter 3). One file defines the whole design; per-run configs (E*.yaml) are derived from it and
 # committed before each run. A value that is still open carries the marker in capitals; the loader lists those lines and a final run refuses to start while any remains.
-# Status 23 Dec 2026: every value is settled except N (design.train_steps), which waits for the learning-curve comparison (decisions.md, 23 Dec 2026).
+# Status 25 Dec 2026: every value is settled, N included (design.train_steps = 50000; decisions.md, 25 Dec 2026).
 # Status 1 Dec 2026: written, not yet used by any final run.
 design:
   name: main-symmetric
   seeds: [42]                     # settled 23 Dec 2026: one seed for the 28-model matrix; C1 and C2 of bert->distilbert are repeated with seeds 43 and 44 (run_experiment.py --seed) to measure the seed spread
-  train_steps: 100000             # N. PROVISIONAL: fixed by the MRR@10 comparison of the 50k and 100k checkpoints (notebook 4d; margin 0.005)
+  train_steps: 50000              # N, settled 25 Dec 2026: MRR@10 of the 50k and 100k checkpoints of a clean C1 DistilBERT run on dev-small, 0.2854 vs 0.2879, gain +0.0024 (95% CI -0.0027 to +0.0075, p = 0.345) < margin 0.005
   batch_size: 32
   max_query_len: 32
   max_passage_len: 128
