@@ -204,3 +204,32 @@ Possible reuse: `model_step50000` of this run is exactly what a 50,000-step C1 D
 4. **Do not reuse the curve run's `model_step50000` as the final C1 DistilBERT.** It would save about 3 h, but it came from a run made under a configuration with a PROVISIONAL N and a different folder layout; final runs must come from `--final` with the committed configuration.
 5. **Notebook:** new settings `FINAL` (adds `--final` in train mode) and `SMOKE_FULL` (the 20-step smoke test over 14 tasks covering C0 to C5, both levels, all four pairings). Runbook: `docs/kaggle_real_run.md`.
 
+
+## 25 December 2026 (evening): thesis wording and advisor rules
+
+1. **Advisor rule: the first section of a chapter is titled "Overview", not "Introduction".** Applied to Chapter 3 (Chapter 2 already used it). The Chapter 1 title stays "Introduction" pending confirmation from the advisor.
+2. **Chapter 3 platform wording:** final training and evaluation run on Kaggle T4 GPUs, with Google Drive as backup copy. "Colab" remains only where the pilot measurements were made on a Colab T4 (selection numbers, run budget).
+3. **Chapter 3 restructured** (backup `chapters/chapter3.tex.bak_restruct`): Overview, Research approach, Conceptual framework, Data, Model selection, Experimental design (with worked example), Training and compression procedures, Implementation and environment, Evaluation, Interviews, Reproducibility, Expectations, Ethics, Limitations, Summary. Five TikZ figures added in `figures/ch3_*.tex`. Stale duplicate `01_thesis/chapter3.tex` moved to `01_thesis/_to_delete/`.
+4. **Still open `\decision` markers in Chapter 3:** N/2 pruning point, interview dates and institutions, transformers 5.24.0 (confirm the Kaggle notebook version), proxy metric.
+
+## 25 December 2026 (night): the four open Chapter 3 markers closed
+
+1. **Pruning point N/2: settled.** All pruned configurations prune at N/2; it is the only point at which C3, C4 and C5 can share their first halves with C1 and C2. Other points are not studied; stated among the limitations.
+2. **Proxy metric: settled.** The held-out loss, fraction positive-above-negative and mean margin are used only to choose the learning rate (C1) and to monitor training. No retrieval metric on held-out queries; no model selected on one.
+3. **Interviews: settled.** 8 participants, 2 organisations (one university, one technology company; not named in the thesis), 25 January to 10 February 2027, advisor agreed. Ethics sentence changed so that "no human participants" excludes the interviews.
+4. **transformers: settled at 5.24.0** on Kaggle and on the laptop (laptop had 5.22.1). TODO: update `requirements.txt` and `docs/environment.md` to 5.24.0, then load a Kaggle checkpoint on the laptop and compare outputs before the CPU measurements.
+5. **Inconsistency found and fixed in Chapter 3:** two sentences still said N came from held-out data and that development queries were never used to choose N, contradicting the disclosed exception (N fixed from dev-small MRR@10 at 50,000 vs 100,000 steps). They now point to the Number of steps paragraph.
+
+## 26 December 2026: teachers get their own number of steps (N_T)
+
+**Trigger.** C0 BERT-base at N = 50,000 steps: dev-small MRR@10 0.2910 against 0.2854 for the C1 DistilBERT development run at the same steps (difference 0.0056, about the half-width of the test, 0.0051). The teacher's held-out loss (0.1103) was higher than the student's (0.0951). Check V2 (teacher clearly above student) is not shown for pairing A.
+**Challenge (student's objection):** N was fixed from a student's curve with a margin of 0.005 and applied to teachers. The interval of that gain (-0.0027 to +0.0075) did not exclude a gain above the margin, and a teacher cut at the student's N is a weak teacher.
+**Settled (student, 26 Dec 2026):**
+1. Students keep N = 50,000 (budget matching, cost, and a change of N after seeing a teacher result would be post hoc).
+2. Teachers get their own N_T by the same rule: extend in blocks of 50,000 steps; keep the longer model if dev-small MRR@10 rises by at least 0.005 over the previous block; stop at the first block that fails, or at the cap of 150,000 steps (1.5 passes over the 3,188,986 triples). The shorter teacher is kept and evaluated. Learning rate stays 1e-5; no tuning for teachers. If a teacher at N_T still fails V2, report V2 as failed for that pairing and tune nothing further.
+3. Continuation from saved weights with a new optimiser and a new 1,000-step warm-up (the same restart as after pruning); the optimiser state of a finished phase is deleted by the notebook. Deviation stated in Chapter 3.
+4. Disclosed in Chapter 3 as a change made after seeing the first teacher result, with the development queries used as for N; limitation text updated.
+5. Found while doing this: `valid_every` was not set, so C0:bert logged the held-out loss only at the end although Chapter 3 says every 10,000 steps. Now `training.valid_every: 10000` (all later runs).
+**Code (tested: 22 tests in test_pipeline.py and test_config.py, 48 in the other files, CPU, torch 2.16, transformers 5.24.0):** `design.teacher_block`, `teacher_steps_cap`, `teacher_steps` in the config; task `C0x:<teacher>:<steps>` (not part of the 28-model plan) writes `C0_<steps>` next to `C0`; `run_dir(C0)` follows `teacher_steps`, so C2, C4, C5 and the margins (`margins_50000_T<N_T>.npy`) use the selected teacher. `config.teacher_steps` stays at 50,000 for both teachers until the rule has decided; it is raised only afterwards. test_config.py updated (no PROVISIONAL marker remains since 25 Dec).
+**Cost (planning):** about 6 GPU-h training + about 4 GPU-h evaluation per teacher per block; at most 20 h per teacher, 40 h in all, outside the 79-h estimate.
+**Order of work:** (1) `C0x:bert:100000`, then evaluate, apply the rule; (2) `C0:roberta` (50,000), evaluate; (3) `C0x:roberta:100000`, evaluate; further blocks only if the rule asks; (4) C1 students; then C2 and the rest. Always attach the latest notebook version as the input, so that eval folders are carried and finished sets are not re-evaluated.

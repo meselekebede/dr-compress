@@ -84,6 +84,18 @@ def steps(cfg: dict) -> tuple[int, int]:
     return n, n // 2
 
 
+def teacher_steps(cfg: dict, name: str) -> int:
+    """N_T of a teacher: the step count of the C0 model that serves as the teacher. Equal to N unless raised by the stopping rule
+    (decisions.md, 26 Dec 2026); students always train for N."""
+    d = cfg["design"]
+    return int(d.get("teacher_steps", {}).get(name, d["train_steps"]))
+
+
+def teacher_block(cfg: dict) -> int:
+    d = cfg["design"]
+    return int(d.get("teacher_block", d["train_steps"]))
+
+
 def level_spec(cfg: dict, name: str) -> dict:
     for lv in cfg["pruning"]["levels"]:
         if lv["name"] == name:
@@ -91,10 +103,16 @@ def level_spec(cfg: dict, name: str) -> dict:
     raise KeyError(f"unknown level {name!r}")
 
 
+def teacher_dir(ctx: Context, teacher: str, n_t: int) -> Path:
+    """The C0 run of a teacher trained for n_t steps: ``C0`` for N steps (the first block), ``C0_<n_t>`` for an extended teacher."""
+    n = int(ctx.cfg["design"]["train_steps"])
+    return ctx.runs_root / f"seed{ctx.seed}" / teacher / ("C0" if n_t == n else f"C0_{n_t}")
+
+
 def run_dir(ctx: Context, task: str, teacher: str | None = None, student: str | None = None, level: str | None = None) -> Path:
     base = ctx.runs_root / f"seed{ctx.seed}"
     if task == "C0":
-        return base / teacher / "C0"
+        return teacher_dir(ctx, teacher, teacher_steps(ctx.cfg, teacher))
     if task == "C1":
         return base / student / "C1"
     if task == "C2":
@@ -153,9 +171,9 @@ def finish_run(ctx: Context, out: Path, model: DualEncoder, meta: dict) -> dict:
     tot, emb, non = model.n_params()
     ph = _phase_summaries(out)
     summary = dict(meta, params_total=tot, params_embedding=emb, params_non_embedding=non, structure=prune.structure(model.encoder),
-                   train_seconds=sum(p["seconds"] for p in ph), peak_gpu_gb=max([p["peak_gpu_gb"] or 0 for p in ph] or [0]),
+                   train_seconds=sum(p["seconds"] for p in ph) + float(meta.get("seconds_before", 0.0)), peak_gpu_gb=max([p["peak_gpu_gb"] or 0 for p in ph] or [0]),
                    gpu=next((p["gpu"] for p in ph if p.get("gpu")), None), seed=ctx.seed,
-                   n_steps=steps(ctx.cfg)[0], sha256_model=_sha256(out / "final" / "model.safetensors"),
+                   n_steps=int(meta.get("n_steps", steps(ctx.cfg)[0])), sha256_model=_sha256(out / "final" / "model.safetensors"),
                    finished=time.strftime("%Y-%m-%dT%H:%M:%S"))
     (out / "run_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     ctx.log(f"finished {out}: {tot:,} parameters, {summary['train_seconds'] / 3600:.2f} h")
@@ -168,7 +186,8 @@ def ensure_margins(ctx: Context, teacher: str, chunk_batches: int = 500) -> Path
     The array is aligned with the triple rows (row i is batch i // B, example i % B), as ``train`` expects."""
     n, _ = steps(ctx.cfg)
     nb = min(n, len(ctx.batches))
-    path = ctx.runs_root / f"seed{ctx.seed}" / teacher / f"margins_{n}.npy"
+    n_t = teacher_steps(ctx.cfg, teacher)
+    path = ctx.runs_root / f"seed{ctx.seed}" / teacher / (f"margins_{n}.npy" if n_t == n else f"margins_{n}_T{n_t}.npy")
     if path.exists():
         return path
     t_dir = run_dir(ctx, "C0", teacher=teacher)
@@ -228,14 +247,46 @@ def apply_level(model: DualEncoder, level: dict, ctx: Context) -> dict:
 # ----------------------------------------------------------------------------- the tasks
 def run_baseline(ctx: Context, task: str, name: str, teacher: str | None = None) -> Path:
     """C0 (teacher) and C1 (student): contrastive training for N steps. C1 also keeps the step-N/2 model for C3 and C5."""
+    if task == "C0" and teacher_steps(ctx.cfg, name) != steps(ctx.cfg)[0]:
+        return run_teacher_extension(ctx, name, teacher_steps(ctx.cfg, name))
+    return _train_baseline(ctx, task, name)
+
+
+def _train_baseline(ctx: Context, task: str, name: str) -> Path:
     n, h = steps(ctx.cfg)
-    out = run_dir(ctx, task, teacher=name if task == "C0" else None, student=name if task == "C1" else None)
+    out = teacher_dir(ctx, name, n) if task == "C0" else run_dir(ctx, task, student=name)
     if is_done(out):
         return out
     model = make_model(ctx, name)
     train(model, train_cfg(ctx, out / "phase1", "contrastive", 0, n, save_steps=() if task == "C0" else (h,)), ctx.batches,
           ctx.valid_batches, ctx.device, ctx.log)
     finish_run(ctx, out, model, dict(task=task, model=name))
+    return out
+
+
+def run_teacher_extension(ctx: Context, name: str, end: int) -> Path:
+    """Extends a teacher by one block of ``design.teacher_block`` steps: the C0 model of ``end - block`` steps is loaded from its
+    ``final/`` and trained for steps [end - block, end) of the same fixed-order triple stream, contrastive, with a new optimiser and a
+    new warm-up (the same restart as after pruning; the optimiser state of a finished phase is not kept). The shorter C0 run is kept
+    as it is, with its evaluation, so that the stopping rule can compare the two (decisions.md, 26 Dec 2026)."""
+    d = ctx.cfg["design"]
+    n, block, cap = int(d["train_steps"]), teacher_block(ctx.cfg), int(d.get("teacher_steps_cap", end))
+    if end <= n or (end - n) % block or end > cap:
+        raise ValueError(f"teacher steps {end} must be N + k*block with N={n}, block={block}, at most the cap {cap}")
+    out = teacher_dir(ctx, name, end)
+    if is_done(out):
+        return out
+    start = end - block
+    src = teacher_dir(ctx, name, start)
+    if start == n:
+        _train_baseline(ctx, "C0", name)          # skipped by its own is_done check when the N-step teacher exists
+    else:
+        run_teacher_extension(ctx, name, start)
+    model = load_checkpoint(src / "final")
+    train(model, train_cfg(ctx, out / "phase2", "contrastive", start, end), ctx.batches, ctx.valid_batches, ctx.device, ctx.log)
+    src_sum = json.loads((src / "run_summary.json").read_text(encoding="utf-8"))
+    finish_run(ctx, out, model, dict(task="C0", model=name, n_steps=end, extends=str(src), steps_before=start,
+                                     seconds_before=src_sum["train_seconds"]))
     return out
 
 
@@ -307,6 +358,8 @@ def plan(cfg: dict) -> list[dict]:
 
 def run_task(ctx: Context, t: dict) -> Path:
     task = t["task"]
+    if task == "C0x":
+        return run_teacher_extension(ctx, t["teacher"], t["end"])
     if task == "C0":
         return run_baseline(ctx, "C0", t["teacher"])
     if task == "C1":
@@ -318,6 +371,11 @@ def run_task(ctx: Context, t: dict) -> Path:
 
 def parse_task(text: str, cfg: dict) -> dict:
     """'C4:bert:distilbert:L1' (the id printed by plan) -> task dict; checked against the plan."""
+    if text.startswith("C0x:"):          # 'C0x:bert:100000': extend a teacher to that many steps (not part of the 28-model plan)
+        _, teacher, end = text.split(":")
+        if teacher not in [m["name"] for m in cfg["models"]["teachers"]]:
+            raise KeyError(f"{teacher!r} is not a teacher of this design")
+        return dict(task="C0x", teacher=teacher, end=int(end), id=text)
     for t in plan(cfg):
         if t["id"] == text:
             return t
@@ -329,6 +387,9 @@ def smoke_config(cfg: dict, n_steps: int = 20) -> dict:
     never use it for results (the loader marks such a copy with design.name ending in '-smoke')."""
     c = copy.deepcopy(cfg)
     c["design"]["train_steps"] = n_steps
+    c["design"]["teacher_steps"] = {}
+    c["design"]["teacher_block"] = n_steps
+    c["design"]["teacher_steps_cap"] = 3 * n_steps
     c["design"]["name"] = str(c["design"]["name"]) + "-smoke"
     c["training"]["warmup_steps"] = 2
     return c

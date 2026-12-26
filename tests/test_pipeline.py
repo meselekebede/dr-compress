@@ -149,3 +149,39 @@ def test_several_sets_share_one_pass_and_match_separate_runs(ctx, tmp_path):
             assert joint[name]["metrics"][m] == pytest.approx(sep["metrics"][m], abs=1e-12)
         assert joint[name]["n_queries"] == sep["n_queries"]
     assert not list((tmp_path / "joint").glob("joint_*_state.npz"))
+
+
+def test_teacher_extension_keeps_shorter_run_and_feeds_distillation(ctx):
+    c, _ = ctx
+    c.cfg["design"]["teacher_block"], c.cfg["design"]["teacher_steps_cap"] = 8, 24
+    base = pipeline.run_task(c, pipeline.parse_task("C0:bert", c.cfg))
+    ext = pipeline.run_task(c, pipeline.parse_task("C0x:bert:16", c.cfg))
+    assert (base.name, ext.name) == ("C0", "C0_16")
+    b = json.loads((base / "run_summary.json").read_text())
+    e = json.loads((ext / "run_summary.json").read_text())
+    assert (b["n_steps"], e["n_steps"]) == (8, 16)
+    assert e["extends"] == str(base) and e["steps_before"] == 8
+    assert e["train_seconds"] > b["train_seconds"]                       # includes the seconds of the shorter run
+    ph = json.loads((ext / "phase2" / "train_summary.json").read_text())
+    assert (ph["start_step"], ph["end_step"], ph["objective"]) == (8, 16, "contrastive")
+    assert json.loads((base / "run_summary.json").read_text()) == b       # the 8-step teacher is untouched
+    again = pipeline.run_task(c, pipeline.parse_task("C0x:bert:16", c.cfg))
+    assert json.loads((again / "run_summary.json").read_text())["finished"] == e["finished"]
+    pipeline.run_task(c, pipeline.parse_task("C0x:bert:24", c.cfg))      # a second block extends the first
+    assert json.loads((ext.parent / "C0_24" / "run_summary.json").read_text())["steps_before"] == 16
+    with pytest.raises(ValueError):
+        pipeline.run_task(c, pipeline.parse_task("C0x:bert:32", c.cfg))  # above the cap
+    c.cfg["design"]["teacher_steps"] = {"bert": 16}                      # select the 16-step teacher for the distillation
+    assert pipeline.run_dir(c, "C0", teacher="bert") == ext
+    out = pipeline.run_task(c, pipeline.parse_task("C2:bert:minilm", c.cfg))
+    assert (c.runs_root / "seed1" / "bert" / "margins_8_T16.npy").exists()
+    assert json.loads((out / "run_summary.json").read_text())["n_steps"] == 8   # the student still trains N steps
+
+
+def test_teacher_steps_validation():
+    cfg = cfgmod.load(REPO / "configs" / "experiment.yaml")
+    cfg["design"]["teacher_steps"] = {"bert": 75000}
+    with pytest.raises(cfgmod.ConfigError):
+        cfgmod.validate(cfg)
+    cfg["design"]["teacher_steps"] = {"bert": 100000, "roberta": 50000}
+    cfgmod.validate(cfg)

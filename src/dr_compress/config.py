@@ -47,6 +47,11 @@ def validate(cfg: dict) -> None:
     names = [x["name"] for x in m["teachers"] + m["students"]]
     need(len(set(names)) == len(names), "model names must be unique")
     need(d["train_steps"] > 0 and d["train_steps"] % 2 == 0, "train_steps must be a positive even number (N/2 phases)")
+    blk, cap = int(d.get("teacher_block", d["train_steps"])), int(d.get("teacher_steps_cap", d["train_steps"]))
+    need(blk > 0 and cap >= d["train_steps"], "teacher_block must be positive and teacher_steps_cap at least train_steps")
+    for tn, v in d.get("teacher_steps", {}).items():
+        need(tn in [x["name"] for x in m["teachers"]], f"teacher_steps names an unknown teacher: {tn}")
+        need(d["train_steps"] <= v <= cap and (v - d["train_steps"]) % blk == 0, f"teacher_steps[{tn}]={v} must be N + k*block, at most the cap")
     need(abs(pr["recovery_steps_fraction"] - 0.5) < 1e-9, "the design matches budgets with N/2 + N/2; a different fraction changes the design")
     need(set(cfg["configurations"]) == CONFIG_KEYS, f"configurations must be exactly {sorted(CONFIG_KEYS)}")
     for k in ("C3", "C4", "C5"):

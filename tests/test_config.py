@@ -13,12 +13,17 @@ def test_real_config_loads_and_counts_28_models():
     c = config.load(CFG)
     assert config.n_models(c) == 28                       # T=S=2, P=4, L=2 -> 2+2+4+4+16
     assert len(config.pairings(c)) == 4
-    assert c["_provisional"], "provisional items must be listed"
+    assert c["_provisional"] == [], "since 25 Dec 2026 every value is settled; a PROVISIONAL marker must not come back unnoticed"
+    assert c["design"]["train_steps"] == 50000 and c["design"]["teacher_steps"] == {"bert": 50000, "roberta": 50000}
+    config.require_final(c)                               # a final run may start
 
 
-def test_final_run_refused_while_provisional_items_remain():
+def test_final_run_refused_while_provisional_items_remain(tmp_path):
+    text = CFG.read_text(encoding="utf-8").replace("train_steps: 50000 ", "train_steps: 50000 # PROVISIONAL ", 1)
+    p = tmp_path / "e.yaml"
+    p.write_text(text, encoding="utf-8")
     with pytest.raises(config.ConfigError):
-        config.require_final(config.load(CFG))
+        config.require_final(config.load(p))
 
 
 @pytest.mark.parametrize("mutate,msg", [

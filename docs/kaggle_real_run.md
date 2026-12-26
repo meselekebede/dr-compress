@@ -48,6 +48,21 @@ N = 50,000, lr 1e-5, warm-up 1,000, seed 42, no PROVISIONAL marker left. Reposit
 
 Total about 79 to 100 GPU-h for the 28 models, plus about 16 h for the replicates: about 4 to 5 weeks of free quota. Evaluate C0 and C1 first (after session 3) and look at the numbers before going on: teachers must be above the students, and the C0/C1 values must be plausible. Teachers' held-out loss every 10,000 steps tells whether they are still improving at 50,000 (reported, not hidden).
 
+## D2. Teacher extension (decision of 26 Dec 2026; see decisions.md)
+
+Before the table of section D is followed beyond session 3, each teacher is extended by the stopping rule: C0 BERT-base is done at 50,000 steps (MRR@10 0.2910). Next sessions:
+
+| Step | MODE | TASKS | Estimate |
+|---|---|---|---|
+| a | train | `C0x:bert:100000` | about 6 h |
+| b | eval | (all finished runs; C0 is skipped because its eval/ is handed over) | about 4 h for the new model |
+| rule | | gain of C0_100000 over C0 on dev-small MRR@10 >= 0.005 ? then `C0x:bert:150000` (+6 h, +4 h eval, last block), else the teacher is C0 (50,000) | |
+| c | train | `C0:roberta` | 6 to 9 h |
+| d | eval | roberta at 50,000 | about 4 h |
+| e | train, eval | `C0x:roberta:100000`, then the rule as above | about 10 h |
+
+After the rule has decided, set `design.teacher_steps` in `configs/experiment.yaml` (for example `{bert: 100000, roberta: 50000}`), commit, push, and only then run C2, C4 and C5. Always attach the **latest** notebook version as the input: the hand-over carries `final/` and `eval/`, so finished evaluations are not repeated.
+
 ## E. After each week
 
 - Download the `final/` folders, `run_summary.json` and `eval/` of finished models (Output tab > Download) to an account other than the Kaggle one; the output is not a backup.

@@ -98,3 +98,22 @@ Rough budget (assumes pruned model costs ~half its student; one seed, 2 levels):
 - Peak output 1.7 GB. Not a result of the study; used only to fix N (decisions.md, 25 Dec 2026).
 
 - Archived 25 Dec 2026 at `H:\My Drive\Thesis\thesis_runs\dev\curve_kaggle_2026-12-24\` (both logs, `seed42/distilbert/C1/` with `final/`, `phase1/model_step50000`, `model_step100000`, their `eval/dev-small_*`, `n_decision.json`, `run_manifest_seed42.json`). Checked against the decision log: metrics, n_decision (diff 0.0024445, CI [-0.0027159, +0.0075100], p 0.34538, dz 0.0113), train time 22,459 s, peak GPU 2.86 GB, pytrec_eval cross-check differences below 2e-15. SHA-256 of `phase1/n_decision.json`: d42fdbe8813d84dabe311fae96a402fde8054fe4cbabc8d76da1e8b2073f67be. The run manifest says `final: false` with one PROVISIONAL item (N), as intended for this development run.
+
+## 25 December 2026: Kaggle real run, session 1 (C0:bert), FINISHED
+
+- Task `C0:bert`, `FINAL=True`, seed 42, notebook `kaggle_run9566d17e76`, commit 5067c9a. Exit 0.
+- Output: `final/seed42/bert/C0` with `run_summary.json`: 108,891,648 parameters (matches the measured count), 6.00 h (21,606 s of training), about 0.43 s/step at 1e-5 constant rate (pilot: 0.447 s).
+- Last step 50,000: training loss 0.0821 (noisy: 0.067 to 0.095 over the last 1,000 steps); held-out (531 examples): loss 0.1103, accuracy 0.9648, margin 7.68.
+- Notebook deleted the optimiser state and the duplicate step-50000 folder (1.62 GB); `/kaggle/working/thesis_runs` is 417 MB.
+- Not yet done: MRR@10 of C0 on dev-small (check V1 of Chapter 3), backup of the output off Kaggle, session 2 (`C0:roberta`).
+- Observation, not a result: the held-out loss of C0 (0.1103) is higher than that of the C1 DistilBERT development run at 50,000 steps (0.0951). Held-out loss varied by about 9% between neighbouring points on 531 examples, so this is not interpreted; MRR@10 decides.
+
+## 25 December 2026 (evening): Kaggle eval session, C0:bert (retrieval over the full collection)
+
+- `MODE = 'eval'`, seed 42, one model (C0 BERT-base), 8,841,823 passages encoded and searched in 13,716 s (3.81 h). Cost record, not a result.
+- dev-small (6,980 queries, cross-check with the reference implementation ok): MRR@10 0.2910, nDCG@10 0.3440, Recall@100 0.8039, Recall@1000 0.9355.
+- TREC DL 2019 (43 queries): MRR@10 0.7868, nDCG@10 0.6060, Recall@100 0.4936, Recall@1000 0.7081. TREC DL 2020 (54 queries): MRR@10 0.7665, nDCG@10 0.6017, Recall@100 0.5971, Recall@1000 0.7598. (Secondary, no decision; cross-check not run for these sets.)
+- Teacher checks of Chapter 3 (observations; the decision is the student's, with the advisor):
+  - V1 (plausible for a BERT-base dual encoder; reference 32.47 from the literature, not a target): 0.2910 is 0.034 below that reference. Plausible for this short training (50,000 steps, one hard negative, constant rate 1e-5) but lower than the reference; not a defect found.
+  - V2 (teacher exceeds the directly trained student by more than its variability): the development-run C1 DistilBERT at 50,000 steps had dev-small MRR@10 0.2854. Difference 0.0056, about the observed half-width of the test (0.0051); seed variability not yet measured. V2 is therefore **not shown** for pairing A. The final C1 DistilBERT (session 3) is the comparison that counts.
+- Output of this session is in the Kaggle notebook version; to be downloaded and archived (eval/ folder under `final/seed42/bert/C0`).
