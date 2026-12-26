@@ -30,6 +30,8 @@ def main(argv=None) -> int:
     ap.add_argument("--batch-size", type=int, default=256)
     ap.add_argument("--no-fp16", action="store_true")
     ap.add_argument("--device", default=None)
+    ap.add_argument("--out-name", default="eval", help="folder of the run that receives the results (default eval/); use another name, "
+                    "for example eval_select, for a protocol that is not the reported one, so that it is never mistaken for eval/")
     ap.add_argument("--limit-passages", type=int, default=None,
                     help="PIPELINE CHECK ONLY: use the first N passages; output goes to eval_partial_<N>/, never to eval/")
     a = ap.parse_args(argv)
@@ -70,7 +72,7 @@ def main(argv=None) -> int:
     if a.limit_passages:
         col = evaluate.Limited(col, a.limit_passages)
         print(f"PARTIAL collection ({len(col):,} passages): pipeline check only, not a result")
-    results = evaluate.evaluate_checkpoint(model, sets, col, base / (f"eval_partial_{a.limit_passages}" if a.limit_passages else "eval"), k=a.k,
+    results = evaluate.evaluate_checkpoint(model, sets, col, base / (f"eval_partial_{a.limit_passages}" if a.limit_passages else a.out_name), k=a.k,
                                            chunk_size=a.chunk_size, batch_size=a.batch_size, fp16=not a.no_fp16 and dev.type == "cuda",
                                            progress=lambda n, s: print(f"  {n:,} passages, {s:.0f} s", end="\r"))
     for name, r in results.items():

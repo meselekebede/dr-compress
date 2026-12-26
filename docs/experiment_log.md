@@ -117,3 +117,11 @@ Rough budget (assumes pruned model costs ~half its student; one seed, 2 levels):
   - V1 (plausible for a BERT-base dual encoder; reference 32.47 from the literature, not a target): 0.2910 is 0.034 below that reference. Plausible for this short training (50,000 steps, one hard negative, constant rate 1e-5) but lower than the reference; not a defect found.
   - V2 (teacher exceeds the directly trained student by more than its variability): the development-run C1 DistilBERT at 50,000 steps had dev-small MRR@10 0.2854. Difference 0.0056, about the observed half-width of the test (0.0051); seed variability not yet measured. V2 is therefore **not shown** for pairing A. The final C1 DistilBERT (session 3) is the comparison that counts.
 - Output of this session is in the Kaggle notebook version; to be downloaded and archived (eval/ folder under `final/seed42/bert/C0`).
+
+## 26 December 2026: Kaggle session, C0x:bert:100000 (teacher extension), FINISHED
+
+- Task `C0x:bert:100000` (commit 9b56fee, transformers 5.24.0, Tesla T4), notebook version #4, input = the evaluation version of `kaggle-run9566d17e76`. Exit 0. Steps 50,000 to 100,000 from the saved weights of C0, new optimiser, new 1,000-step warm-up (lr 1e-6 at step 50,100, 1e-5 from 51,000). About 0.416 s/step.
+- Output: `final/seed42/bert/C0_100000`, 108,891,648 parameters; `run_summary.json` says 11.80 h in total (6.00 h of C0 plus this phase, about 5.8 h). Folder `thesis_runs` 914 MB.
+- Held-out (531 examples, contrastive loss / accuracy / mean margin): 50k 0.1103 / 0.9648 / 7.68 (first session); 60k 0.1119 / 0.9629 / 7.87; 70k 0.1025 / 0.9668 / 7.77; 90k 0.0973 / 0.9688 / 8.01; 100k 0.0984 / 0.9629 / 8.08. Training loss fell from about 0.082 (step 50k) to about 0.058 (steps 95k to 100k). Noise between neighbouring held-out points is about 9%, so only the difference between 50k and 90k to 100k (about 11%) hints at a change; MRR@10 decides.
+- Note: 100,000 steps x 32 is 3.2 M examples, a little above the 3,188,986 triples; only the last 344 batches repeat training rows.
+- Not yet done: evaluation of C0_100000 on dev-small / TREC (3.8 h) and the 0.005 rule against 0.2910; download and archive of this output.
