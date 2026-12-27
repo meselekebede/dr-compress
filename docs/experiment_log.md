@@ -141,4 +141,4 @@ Rough budget (assumes pruned model costs ~half its student; one seed, 2 levels):
 ## Archive copy of 27 Dec 2026 (cumulative Kaggle output, version #2 of kaggle_runf6158e0423)
 - Downloaded as "results (1).zip" (1,794,059,490 bytes), extracted to `thesis_runs_archive\extract_C1_20261227\thesis_runs\final\seed42\` (bert/C0, bert/C0_100000, distilbert/C1, minilm/C1). It is cumulative: it contains the evaluation folders of C0 and C0_100000 as well as the two new C1 runs. SHA-256 of all four `final/model.safetensors` match the values in the runs' `run_summary.json`.
 - Logs and configs of all sessions so far were copied beside it (kaggle_session1_log, kaggle_eval_session_log, kaggle_session_C0x_log, kaggle_session_C1_log, run configs, manifest). The older folder `thesis_runs_archive\final` is now redundant except for those logs; delete it only after the Drive copy is verified.
-- The `repo/` folder in the zip (a clone of the code at the run's commit) is not needed and was not kept.
+- The `repo/` folder in the zip (a clone of the code at the run's commit) is not needed; it could not be deleted from here, so delete the folder `extract_C1_20261227\repo` in Explorer.
