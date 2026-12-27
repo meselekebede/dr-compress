@@ -130,3 +130,10 @@ Rough budget (assumes pruned model costs ~half its student; one seed, 2 levels):
 - Run `seed42/bert/C0_100000` (BERT-base, 100,000 steps in total, 11.80 h cumulative), full collection (8,841,823 passages, 12,922 s): dev-small MRR@10 0.2903, nDCG@10 0.3448, Recall@100 0.8069, Recall@1000 0.9395 (6,980 queries, cross-check ok). TREC DL 2019: MRR@10 0.8295, nDCG@10 0.6300. TREC DL 2020: MRR@10 0.7851, nDCG@10 0.6112.
 - Rule outcome: gain over C0 at 50,000 steps = -0.0007 < 0.005; the longer teacher is not kept. Teacher = C0 (50,000 steps, MRR@10 0.2910).
 - Note: the first version #5 log excerpt seen at 78 s showed only the cached C0 numbers; the session was still evaluating. The result above is the finished log.
+
+## C1:distilbert and C1:minilm (Kaggle notebook kaggle_runf6158e0423, version #2, 27 Dec 2026)
+- Commit 9d83777 (docs-only commit 683827c not yet pushed at the time), transformers 5.24.0, torch 2.11.0+cu130, Tesla T4 (one of two used), seed 42, N = 50,000, batch 32, lr 1e-5, warm-up 1,000, `valid_every` 10,000. Both tasks exit 0. Whole session 15,865 s (4.41 h wall clock); `thesis_runs` 1.7 GB after trimming.
+- C1 DistilBERT (66,362,880 parameters): 3.05 h training, 0.218 s/step. Held-out loss at 10k/20k/30k/40k/50k steps: 0.1202, 0.1079, 0.1005, 0.0835, 0.0951 (accuracy 0.9668 -> 0.9688, margin 6.69 -> 7.51). The 50,000-step value 0.0951 agrees with the development run (0.0951).
+- C1 MiniLM-L6-H384 (22,565,376 parameters): 1.33 h training (4,799 s), 0.095 s/step. Held-out loss at 10k/20k/30k/40k/50k: 0.2275, 0.1934, 0.1928, 0.1745, 0.1676 (accuracy 0.9316 -> 0.9473, margin 5.69 -> 6.70).
+- Held-out set has 531 examples (noise about 9% between neighbouring points); these are monitoring values, not results. MRR@10 not yet measured: next is an eval session for the two C1 runs.
+- Log time stamps are written in batches by Kaggle (long gaps between lines are not pauses of training).
