@@ -68,3 +68,6 @@ After the rule has decided, set `design.teacher_steps` in `configs/experiment.ya
 - Download the `final/` folders, `run_summary.json` and `eval/` of finished models (Output tab > Download) to an account other than the Kaggle one; the output is not a backup.
 - Update the experiment log; never edit a result by hand; a failed or stopped run stays in the log.
 - The laptop needs `transformers==5.24.0` to load these checkpoints identically.
+
+### D2 note (27 Dec 2026)
+The teacher extension (`C0x`) was run once for BERT-base and failed its rule; no further `C0x` runs are planned. Teachers train for N like the students.

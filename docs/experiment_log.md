@@ -125,3 +125,8 @@ Rough budget (assumes pruned model costs ~half its student; one seed, 2 levels):
 - Held-out (531 examples, contrastive loss / accuracy / mean margin): 50k 0.1103 / 0.9648 / 7.68 (first session); 60k 0.1119 / 0.9629 / 7.87; 70k 0.1025 / 0.9668 / 7.77; 90k 0.0973 / 0.9688 / 8.01; 100k 0.0984 / 0.9629 / 8.08. Training loss fell from about 0.082 (step 50k) to about 0.058 (steps 95k to 100k). Noise between neighbouring held-out points is about 9%, so only the difference between 50k and 90k to 100k (about 11%) hints at a change; MRR@10 decides.
 - Note: 100,000 steps x 32 is 3.2 M examples, a little above the 3,188,986 triples; only the last 344 batches repeat training rows.
 - Not yet done: evaluation of C0_100000 on dev-small / TREC (3.8 h) and the 0.005 rule against 0.2910; download and archive of this output.
+
+## C0_100000 evaluation (Kaggle, session finished 27 Dec 2026, 13,033 s)
+- Run `seed42/bert/C0_100000` (BERT-base, 100,000 steps in total, 11.80 h cumulative), full collection (8,841,823 passages, 12,922 s): dev-small MRR@10 0.2903, nDCG@10 0.3448, Recall@100 0.8069, Recall@1000 0.9395 (6,980 queries, cross-check ok). TREC DL 2019: MRR@10 0.8295, nDCG@10 0.6300. TREC DL 2020: MRR@10 0.7851, nDCG@10 0.6112.
+- Rule outcome: gain over C0 at 50,000 steps = -0.0007 < 0.005; the longer teacher is not kept. Teacher = C0 (50,000 steps, MRR@10 0.2910).
+- Note: the first version #5 log excerpt seen at 78 s showed only the cached C0 numbers; the session was still evaluating. The result above is the finished log.
