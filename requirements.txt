@@ -2,7 +2,7 @@
 # transformers, tokenizers and safetensors are pinned to the training versions so that checkpoints load identically
 # on the laptop; torch is installed separately by scripts/setup_laptop.ps1 (CPU build). The final pip freeze of
 # each environment is stored with the run logs.
-transformers==5.22.1
+transformers==5.24.0
 tokenizers==0.23.3
 safetensors==0.8.0
 numpy

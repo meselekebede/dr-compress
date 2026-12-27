@@ -31,3 +31,9 @@ Two environments are used, and results from one are never used as the other's me
 - Colab results give effectiveness and training cost only. Colab hardware varies between sessions (encoding throughput differed by 10-20% between two runs on the same GPU type).
 - The measured laptop is one machine and does not represent all resource-constrained environments.
 - Energy is not measured.
+
+
+## Kaggle training environment and the laptop check (27 Dec 2026)
+- Real runs (C0, C1) were trained and evaluated on Kaggle: Python 3.13.16, torch 2.11.0+cu130, **transformers 5.24.0** (pinned in Cell 1 of `notebooks/kaggle_run.ipynb`), Tesla T4 (one of two used), fp16 autocast for evaluation. The table above (Colab, transformers 5.22.1, torch 2.14.1) describes the earlier pilot environment only; the pin in `requirements.txt` is now transformers 5.24.0 (decision 25 Dec 2026). torch differs between the training platform (2.11.0) and the laptop (2.14.1+cpu); this is why the check below is needed. tokenizers and safetensors versions of the Kaggle session were not printed; record them in the next session log.
+- Laptop RAM is 32 GB (upgrade, 1 Dec 2026); the 16 GB deployment budget is enforced by measurement (see above).
+- **Check before any CPU measurement:** `python scripts/verify_checkpoint_cpu.py --run <runs>/seed42/<model>/<config> --data-root "H:/My Drive/Thesis/thesis_data/msmarco_passage/raw"`. It re-encodes 50 fixed dev-small queries and their top-20 Kaggle passages on the CPU in fp32 and compares scores and ranking with the Kaggle retrieval in `<run>/eval/dev-small_top1000.npz` (fp16 on the GPU). Output: `<run>/eval/laptop_check.json` (scores, thresholds (provisional), library versions, SHA-256 of the weights). It needs the Kaggle evaluation of that run first, so C0 can be checked now and C1 after its evaluation session.
