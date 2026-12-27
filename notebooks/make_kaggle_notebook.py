@@ -262,6 +262,10 @@ sh(['du', '-sh', '/kaggle/working/thesis_runs'])
 for s in sorted(glob.glob('/kaggle/working/thesis_runs/*/seed*/*/*/run_summary.json')):
     j = json.load(open(s)); print(s.replace('/kaggle/working/thesis_runs/', ''), f"{j['params_total']:,} params, {j['train_seconds']/3600:.2f} h")
 """),
+    ("markdown", "## Cell 7: Export of this session\nOne small zip with only what this session added (`/kaggle/working/session_export/session_<stamp>.zip`, outside `thesis_runs`). Download only this file; the log prints its SHA-256 for checking the download."),
+    ("code", """if MODE in ('train', 'eval'):
+    sh(['python', 'scripts/export_session.py'])
+"""),
 ]
 
 
