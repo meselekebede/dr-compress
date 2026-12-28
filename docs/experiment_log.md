@@ -148,3 +148,12 @@ Rough budget (assumes pruned model costs ~half its student; one seed, 2 levels):
 - 50 fixed dev-small queries (seed 42), top 20 Kaggle passages each (1,000 distinct passages): max |score difference| 0.00021, mean 0.000032; top-1 agreement 1.00; top-5 overlap 1.00; Spearman within the 20 candidates, mean 0.9995, minimum 0.994.
 - Reading: the checkpoint loads and computes the same function on the laptop to within fp16 rounding; the small rank changes (minimum Spearman 0.994) are consistent with near-tied scores. The check covers 50 queries and the Kaggle top-20 only; it does not test retrieval over the full collection. The thresholds in the script are provisional and were not used to tune anything. The 168 s taken is NOT a latency measurement (uncontrolled conditions).
 - Output: `eval/laptop_check.json` in the C0 run folder of the archive (copy to Drive with the folder). To repeat for the two C1 models after their Kaggle evaluation.
+
+## 28 December 2026: Kaggle evaluation of the two C1 runs (seed 42, repository 46452cf)
+Session about 3.0 h (10,857 s), 2 x T4 available, one used. Log: thesis_runs_archive/session_logs/kaggle_session_C1_eval_log.txt.
+Observations (full MS MARCO passage collection, 8,841,823 passages; cross-check with the independent implementation ok on dev-small):
+- C1 DistilBERT: dev-small MRR@10 0.2854, nDCG@10 0.3390, Recall@100 0.8006, Recall@1000 0.9350; TREC DL 2019 MRR@10 0.7807, nDCG@10 0.6001; 2020 MRR@10 0.7762, nDCG@10 0.6005. The dev-small MRR@10 equals the development-run value (0.2854, 50,000 steps).
+- C1 MiniLM-L6-H384: dev-small MRR@10 0.2568, nDCG@10 0.3074, Recall@100 0.7559, Recall@1000 0.9034; TREC DL 2019 MRR@10 0.7492, nDCG@10 0.5369; 2020 MRR@10 0.7391, nDCG@10 0.5673.
+- C0 BERT-base and C0_100000 were skipped as already evaluated (cached values unchanged).
+Not done: the export cell (Cell 7) was not in the Kaggle notebook for this session, so no session_export zip exists; the eval folders must be taken from the cumulative output once.
+Interpretation (preliminary): the student baselines order as expected by size (BERT 0.2910 > DistilBERT 0.2854 > MiniLM 0.2568); single seed, no variability estimate yet.
