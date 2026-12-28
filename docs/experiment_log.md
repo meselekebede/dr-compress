@@ -170,3 +170,12 @@ Observation: held-out monitoring values (531 triples; same evaluate_pairs functi
 - step 10,000: loss 0.1354 vs 0.1202; 20,000: 0.1144 vs 0.1079; 30,000: 0.1074 vs 0.1005; 40,000: 0.1107 vs 0.0835; 50,000: 0.1217 vs 0.0951.
 - accuracy at 50,000: 0.9609 vs 0.9688; mean margin 8.01 vs 7.51.
 These are monitoring values only (about 9% noise at this sample size) and are not retrieval effectiveness. They give no sign of a gain from distillation; MRR@10 on dev-small decides (pending Kaggle evaluation).
+
+## C2 evaluation: BERT -> DistilBERT, Margin-MSE (Kaggle, 28 Dec 2026, session 7,165 s, repository 526fcd2)
+Full collection (8,841,823 passages), cross-check with the independent implementation ok on dev-small. Export zip session_20261228T145705Z.zip, 85 MB, 6 files, SHA-256 8cdb9780aa849cfa7da3325e79ef9f18923edb2cad66a182fafb5dc756728756.
+Observations (seed 42), C2 against C1 (same student, no distillation) and the teacher C0:
+- dev-small MRR@10: C2 0.2744, C1 0.2854, C0 0.2910. nDCG@10: 0.3267, 0.3390, 0.3440. Recall@100: 0.7812, 0.8006, 0.8039. Recall@1000: 0.9214, 0.9350, 0.9355.
+- C2 minus C1 on dev-small MRR@10: -0.0110 (the half-width of the paired test in the development runs was about 0.005; the paired test on the per-query values has not been run yet).
+- TREC DL 2019 MRR@10: C2 0.8031, C1 0.7807, C0 0.7868; nDCG@10 0.6018, 0.6001, 0.6060. TREC DL 2020 MRR@10: 0.7889, 0.7762, 0.7665; nDCG@10 0.5763, 0.6005, 0.6017. These sets have 43 and 54 queries; the differences are not interpreted and no decision uses them.
+Facts about the design that matter for interpretation: C2 is trained with Margin-MSE alone (one explicit negative per query, no in-batch negatives), while C1 uses the contrastive loss with 63 in-batch negatives. So C2 against C1 differs in the training signal and in the loss structure; Chapter 3 currently says it changes only the signal.
+Interpretation (preliminary, a hypothesis, not tested): the drop may come from dropping the in-batch negatives, or from a teacher (0.2910) barely better than the student baseline (0.2854), which gives little extra information. An ablation would be needed to say which.
