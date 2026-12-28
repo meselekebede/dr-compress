@@ -2,7 +2,7 @@
 Measured: C0 BERT 6.00 h train / 3.81 h eval; C1 DistilBERT 3.05 / 2.05; C1 MiniLM 1.33 / 0.93; C2 BERT->DistilBERT 2.90 train;
 teacher margins (BERT) 1.66 h once per teacher. Assumptions (all unmeasured): RoBERTa-base = BERT-base times; C2 training time = C1 time of the
 same student; a pruned model costs f x the full model per step and per passage (f = kept layers / 6; embeddings and fixed overheads make the
-true f larger, so savings are overestimated); phase 1 of C3-C5 is retrained (no reuse of C1/C2 checkpoints, so this is an upper estimate).
+true f larger, so savings are overestimated); phase 1 of C3-C5 is NOT retrained: they start from the step-N/2 checkpoint of C1 (C3, C5) or C2 (C4), as pipeline.run_pruned does, so only the N/2 recovery steps are counted.
 """
 T = dict(bert=(6.00, 3.81), roberta=(6.00, 3.81), distilbert=(3.05, 2.05), minilm=(1.33, 0.93))   # (train h, eval h)
 MARGINS = dict(bert=1.66, roberta=1.70)
@@ -22,13 +22,13 @@ def models():
     for s in ("distilbert", "minilm"):
         for l, f in F.items():
             tr, ev = T[s]
-            m.append((f"C3:{s}:{l}", 0.5 * tr + 0.5 * tr * f, ev * f))
+            m.append((f"C3:{s}:{l}", 0.5 * tr * f, ev * f))
     for c in ("C4", "C5"):
         for t in ("bert", "roberta"):
             for s in ("distilbert", "minilm"):
                 for l, f in F.items():
                     tr, ev = T[s]
-                    m.append((f"{c}:{t}:{s}:{l}", 0.5 * tr + 0.5 * tr * f, ev * f))
+                    m.append((f"{c}:{t}:{s}:{l}", 0.5 * tr * f, ev * f))
     return m
 
 
