@@ -27,6 +27,15 @@ def verify(root):
         got = sha256(m) if m.exists() else None
         rows.append(dict(run=str(run.relative_to(root)), ok=bool(got and got == want), model_found=m.exists(),
                          evaluated=(run / "eval" / "dev-small_metrics.json").exists()))
+    seen = {}
+    for r in rows:                                    # two different runs must never share the same retrieval file
+        f = Path(root) / r["run"] / "eval" / "dev-small_top1000.npz"
+        if f.exists():
+            h = sha256(f)
+            if h in seen:
+                r["ok"] = False
+                print(f"DUPLICATE eval file: {r['run']} == {seen[h]}")
+            seen.setdefault(h, r["run"])
     return rows
 
 
