@@ -157,3 +157,9 @@ Observations (full MS MARCO passage collection, 8,841,823 passages; cross-check 
 - C0 BERT-base and C0_100000 were skipped as already evaluated (cached values unchanged).
 Not done: the export cell (Cell 7) was not in the Kaggle notebook for this session, so no session_export zip exists; the eval folders must be taken from the cumulative output once.
 Interpretation (preliminary): the student baselines order as expected by size (BERT 0.2910 > DistilBERT 0.2854 > MiniLM 0.2568); single seed, no variability estimate yet.
+
+## Laptop check of the two C1 runs (28 Dec 2026, scripts/verify_checkpoint_cpu.py)
+Same setup as the C0 check (Windows 11, Python 3.12.10, torch 2.14.1+cpu, transformers 5.24.0, 4 threads, CPU fp32 against Kaggle fp16; 50 fixed dev-small queries x top-20 Kaggle passages = 1,000 passages). Observations:
+- DistilBERT C1: max |score diff| 0.000188, mean 0.0000367, top-1 agreement 0.98 (one query of 50 differs), top-5 overlap 1.0, Spearman mean 0.99982 (min 0.99850); weights SHA-256 matches run_summary. PASS under the provisional thresholds (max diff 0.01, top-1 >= 0.9).
+- MiniLM C1: max 0.000229, mean 0.0000422, top-1 1.0, top-5 overlap 1.0, Spearman mean 0.99985 (min 0.99850); SHA-256 matches. PASS.
+Scope: covers only the Kaggle top-20 of 50 queries, not whole-collection retrieval. The 73.2 s and 23.9 s are not latency measurements. The thresholds remain provisional.
