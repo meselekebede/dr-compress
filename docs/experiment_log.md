@@ -163,3 +163,10 @@ Same setup as the C0 check (Windows 11, Python 3.12.10, torch 2.14.1+cpu, transf
 - DistilBERT C1: max |score diff| 0.000188, mean 0.0000367, top-1 agreement 0.98 (one query of 50 differs), top-5 overlap 1.0, Spearman mean 0.99982 (min 0.99850); weights SHA-256 matches run_summary. PASS under the provisional thresholds (max diff 0.01, top-1 >= 0.9).
 - MiniLM C1: max 0.000229, mean 0.0000422, top-1 1.0, top-5 overlap 1.0, Spearman mean 0.99985 (min 0.99850); SHA-256 matches. PASS.
 Scope: covers only the Kaggle top-20 of 50 queries, not whole-collection retrieval. The 73.2 s and 23.9 s are not latency measurements. The thresholds remain provisional.
+
+## 28 December 2026: Kaggle training session C2:bert:distilbert (seed 42, repository 526fcd2)
+Settings: MODE train, FINAL True, BUDGET_HOURS 8.0 (budget not reached), 1 of 2 T4 used. Session 16,560 s (4.6 h): teacher margins for BERT 5,992 s (1.66 h; saved as final/seed42/bert/margins_50000.npy and reusable by C2:bert:minilm), training 2.90 h (0.2075 s/step), no resume needed. Run folder: final/seed42/bert-distilbert/C2 (66,362,880 parameters). Export zip: session_20261228T104058Z.zip, 539 MB, 17 files, SHA-256 fa916c8817042dc8843d4c90eb459b5678e13cb1901b09c2a3eac3fa08f0375e (export cell worked).
+Observation: held-out monitoring values (531 triples; same evaluate_pairs function as for C1: contrastive loss, pairwise accuracy, mean margin), C2 vs C1 DistilBERT:
+- step 10,000: loss 0.1354 vs 0.1202; 20,000: 0.1144 vs 0.1079; 30,000: 0.1074 vs 0.1005; 40,000: 0.1107 vs 0.0835; 50,000: 0.1217 vs 0.0951.
+- accuracy at 50,000: 0.9609 vs 0.9688; mean margin 8.01 vs 7.51.
+These are monitoring values only (about 9% noise at this sample size) and are not retrieval effectiveness. They give no sign of a gain from distillation; MRR@10 on dev-small decides (pending Kaggle evaluation).
