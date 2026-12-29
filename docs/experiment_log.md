@@ -187,3 +187,9 @@ Method: stats.per_query_scores, stats.compare (paired sign-flip randomisation te
 - C2 - C0: MRR@10 -0.0166, CI [-0.0216, -0.0116], p = 0.00001; nDCG@10 -0.0174, CI [-0.0221, -0.0127].
 V2 (the teacher exceeds the directly trained student by more than its variability): not clearly met for BERT -> DistilBERT. The teacher is 0.0056 above C1 and the interval reaches zero (p = 0.056).
 Observation: the distilled student is lower than its baseline, and the difference is clear against query sampling. Cause not established (loss structure or weak teacher, see the C2 entry). Single seed: whether the sign holds across training seeds is untested.
+
+## C3 training session (29 Dec 2026; Kaggle T4, seed 42, hand-over = output of the C2 evaluation session, repository 3155683... not used; Kaggle cloned 31556835b8e5)
+Tasks: C3:distilbert:L1, C3:distilbert:L2, C3:minilm:L1, C3:minilm:L2. All four finished, exit 0, 8,723 s in total (2.42 h). Each starts from the step-25,000 model of its C1 run, prunes it (L1 keeps layers [0,1,3,5], L2 keeps [0,5]) and trains 25,000 steps (50,000 in total).
+Parameters / training time of the pruned phase: DistilBERT L1 52,187,136 (1.02 h), L2 38,011,392 (0.57 h); MiniLM L1 19,016,448 (0.49 h), L2 15,467,520 (0.32 h). Unpruned: DistilBERT 66,362,880; MiniLM 22,565,376.
+Held-out monitoring at step 50,000 (531 triples; training-time proxy only, not a retrieval result): DistilBERT L1 loss 0.1189, acc 0.957, margin 6.89; L2 0.1840, 0.930, 5.84; MiniLM L1 0.1843, 0.949, 6.22; L2 0.2544, 0.908, 5.32. C1 DistilBERT at 50k: loss 0.0951, acc 0.969, margin 7.51.
+Notes: pooler.dense weights reported MISSING when loading the MiniLM step-25,000 checkpoint; the pipeline uses mean pooling, so the pooler is not part of the embedding (to confirm in code). Export zip session_20261229T071159Z.zip, 1003 MB, 68 files, SHA-256 f406fe997f5436f353dce99048a61637ad3f5f1b118016c321ff8b37bf95475b. Archive verification and evaluation: pending.
