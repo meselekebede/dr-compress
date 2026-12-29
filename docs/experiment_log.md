@@ -193,3 +193,14 @@ Tasks: C3:distilbert:L1, C3:distilbert:L2, C3:minilm:L1, C3:minilm:L2. All four 
 Parameters / training time of the pruned phase: DistilBERT L1 52,187,136 (1.02 h), L2 38,011,392 (0.57 h); MiniLM L1 19,016,448 (0.49 h), L2 15,467,520 (0.32 h). Unpruned: DistilBERT 66,362,880; MiniLM 22,565,376.
 Held-out monitoring at step 50,000 (531 triples; training-time proxy only, not a retrieval result): DistilBERT L1 loss 0.1189, acc 0.957, margin 6.89; L2 0.1840, 0.930, 5.84; MiniLM L1 0.1843, 0.949, 6.22; L2 0.2544, 0.908, 5.32. C1 DistilBERT at 50k: loss 0.0951, acc 0.969, margin 7.51.
 Notes: pooler.dense weights reported MISSING when loading the MiniLM step-25,000 checkpoint; the pipeline uses mean pooling, so the pooler is not part of the embedding (to confirm in code). Export zip session_20261229T071159Z.zip, 1003 MB, 68 files, SHA-256 f406fe997f5436f353dce99048a61637ad3f5f1b118016c321ff8b37bf95475b. Archive verification and evaluation: pending.
+
+## C3 evaluation session (29 Dec 2026; Kaggle T4, seed 42, full collection of 8,841,823 passages, dev-small 6,980 queries)
+Session time 13,783 s (3.83 h), longer than the estimate of about 3 h (scaling the unpruned evaluation times by layers kept). Earlier runs came from cache. Repository 785caca. Export zip session_20261229T185819Z.zip, 340 MB, 24 files, SHA-256 d3248f9b8476d27a8b1190d52a85c9de8a1f1c1f69002a65c6d1dc67c1f0749d. Passage encoding times: DistilBERT L1 5,470 s, L2 3,138 s (C1 DistilBERT 7,374 s in its evaluation session).
+dev-small MRR@10 / nDCG@10 / Recall@100 / Recall@1000 (identification of models by task order and parameter count; archive check pending):
+- DistilBERT C1 (66.36 M): 0.2854 / 0.3390 / 0.8006 / 0.9350
+- DistilBERT C3_L1 (52.19 M): 0.2689 / 0.3208 / 0.7826 / 0.9288
+- DistilBERT C3_L2 (38.01 M): 0.2490 / 0.2983 / 0.7499 / 0.9141
+- MiniLM C1 (22.57 M): 0.2568 / 0.3074 / 0.7559 / 0.9034
+- MiniLM C3_L1 (19.02 M): 0.2453 / 0.2941 / 0.7352 / 0.8915
+- MiniLM C3_L2 (15.47 M): 0.2224 / 0.2661 / 0.6902 / 0.8696
+Differences from the own C1 (MRR@10): DistilBERT L1 -0.0165, L2 -0.0364; MiniLM L1 -0.0115, L2 -0.0344. Paired tests: pending.
