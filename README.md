@@ -1,37 +1,64 @@
-# dr-compress: code for the thesis experiments
+# Compressing dense retrieval models for CPU search
 
-Companion repository for the MSc thesis *Optimizing Dense Retrieval Models through Knowledge Distillation and Pruning for Resource-Constrained Environments* (Addis Ababa University). It holds the training, compression, evaluation, CPU-benchmark and demo code. Thesis text, data and results are kept outside the repository.
+**Ongoing MSc research · Data Science · Addis Ababa University**
 
-**Status (5 Dec 2026):** the data, model, loss, training, pruning, retrieval and CPU-benchmark modules exist in `src/dr_compress/` with tests in `tests/`; the experiment design is in `configs/experiment.yaml` (provisional values are listed by the config loader and block a final run). The evaluation protocol was validated against a published result and the CPU sweeps have been run. No final training run has been made yet.
+How much retrieval quality do we give up when we make a search model smaller? This project compares knowledge distillation and structured pruning under a 16 GB memory budget. It measures ranking quality alongside CPU latency and peak memory so a smaller checkpoint can be judged by how it actually runs.
 
-## Layout
+[Experiment design](configs/experiment.yaml) · [Search demo](demo/app.py) · [Reproducibility](docs/reproducibility.md) · [Tests](tests/)
+
+## Compare models locally
+
+![CPU search interface with an example question about faster retrieval](docs/images/demo.png)
+
+*Interface preview before model discovery. No trained checkpoints, rankings or benchmark results are shown.*
+
+The demo embeds the collection once per model and caches the index. Each subsequent query runs against the selected models, with encoding and search time reported separately. The first search can include index construction, so use the benchmark scripts for controlled comparisons.
+
+## Experiment architecture
+
+```mermaid
+flowchart TD
+    A["MS MARCO training triples"] --> B["Teacher baseline · C0"]
+    A --> C["Student baseline · C1"]
+    B --> D["Distillation · C2"]
+    C --> E["Prune and recover · C3"]
+    D --> F["Distil then prune · C4"]
+    C --> G["Prune then distil · C5"]
+    B --> G
+    B & C & D & E & F & G --> H["Evaluate each encoder"]
+    H --> I["Retrieval quality · MRR@10"]
+    H --> J["CPU latency and peak memory"]
 ```
-src/dr_compress/   package: data, models, distillation, pruning, evaluation, benchmarking (to be written)
-configs/           YAML run configs and paths (one config per experiment, committed)
-experiments/       experiment definitions E1-E5 and run scripts; outputs go to ../06_results, not here
-tests/             pytest tests (metrics vs ir_measures, shapes, pruning sanity, determinism)
-scripts/           data download, index building, result aggregation
-notebooks/         Colab notebooks (training on GPU); pilot_colab.ipynb is the pilot
-demo/              artifact demo: local CPU search over a document collection (planned)
-docs/              environment notes, data and licence notes, experiment log, reproducibility checklist
-pilot/             pilot kit of 14 Oct 2026 (env logging, CPU latency bench, IR metrics, Colab helpers)
-```
 
-## Environments
-- **CPU measurement** (final latency/memory numbers): Windows 11 laptop, i7-10610U, 4 cores/8 threads, 32 GB installed (16 GB until the upgrade of Nov/Dec 2026). The deployment budget is still 16 GB and is checked by peak process memory. Hardware details are recorded per run by `pilot/env_log.py`.
-- **Training** (distillation, recovery fine-tuning): Google Colab GPU. Colab results are never used for latency claims.
+The arrows show the training strategies, not a requirement to reuse a particular run. [Distillation](src/dr_compress/losses.py) transfers ranking information from a teacher. [Structured pruning](src/dr_compress/prune.py) physically removes layers, attention heads or feed-forward neurons. Comparing C4 with C5 asks whether the order matters.
 
-## Setup (laptop, Windows)
-```
+## Set up and test
+
+From the repository root with Python 3.10 or newer, create and activate a virtual environment. The CPU setup below is for Windows PowerShell.
+
+```powershell
 py -m venv .venv
-.venv\Scripts\activate
-pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install -r requirements.txt
+.\.venv\Scripts\Activate.ps1
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
 python -m pytest
 ```
 
-## Reproducibility rules
-Every run stores its config, seed, library versions, environment log and git commit hash next to its metrics (in `../06_results/`). Final results come only from a tagged commit (`final-YYYYMMDD`). See `docs/reproducibility.md`.
+**To run the demo**, replace `./runs/seed42` with a directory containing completed runs. The [sample documents](demo/sample_docs.jsonl) are included. Model weights must be supplied separately.
 
-## Licence
-Apache License 2.0 (see `LICENSE`), as stated in Chapter 3 of the thesis. Data are not part of the repository and keep their own terms (MS MARCO is for non-commercial research use).
+```sh
+python demo/app.py --runs-root ./runs/seed42 --docs demo/sample_docs.jsonl --threads 1
+```
+
+Open [localhost:8000](http://127.0.0.1:8000). To specify checkpoints directly, use repeated `--model NAME=PATH` arguments pointing to each run’s `final/` directory in place of `--runs-root`.
+
+## Reproducing an experiment
+
+1. Review [data access and terms](docs/data.md) and the [environment notes](docs/environment.md).
+2. Check the condition, seed and step budget in the [configuration](configs/experiment.yaml) before using the [experiment runner](scripts/run_experiment.py).
+3. Keep [ranking evaluation](scripts/evaluate_run.py) separate from [CPU measurement](scripts/final_cpu_measure.py). GPU training time cannot establish laptop inference speed.
+4. Record the configuration, seed, environment and commit alongside metrics outside the repository in `../06_results/`. Reserve final results for tagged `final-YYYYMMDD` runs.
+
+**Thesis in progress** — *Optimizing Dense Retrieval Models through Knowledge Distillation and Pruning for Resource-Constrained Environments*. The code supports ongoing experiments. This page makes no final performance or publication claim.
+
+[Apache 2.0](LICENSE) covers the code. Datasets retain their own terms, including the non-commercial research restriction for MS MARCO.
