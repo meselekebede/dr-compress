@@ -218,3 +218,8 @@ Archive check: 9 of 9 models match their SHA-256, all evaluated. One-off script,
 ## 30 Dec 2026 - Demo UI rework
 - demo/app.py rewritten: model labels and groups, comparison table (layers, params, size, encode/search/total ms, speed vs reference, top-1 agreement, top-k overlap), median-of-N timing after a warm-up, example chips, "Prepare models" (POST /api/load), dark mode. Backups: demo/app.py.bak_ui, tests/test_scripts.py.bak_ui.
 - Tested in the sandbox: 4 of 4 tests in tests/test_scripts.py pass; run on 4 real checkpoints (MiniLM C1/C3 L1/C3 L2, DistilBERT C3 L2) and checked in a headless browser. Sandbox timings are not laptop timings.
+
+## 30 Dec 2026 - CPU measurement pilot
+- Pilot (1 round, 50 repeats, 10 s burn-in, 1 thread, laptop) covered 4 models: BERT C0 query median 75.84 ms; BERT->DistilBERT C2 36.30 ms; MiniLM C3 L1 9.13 ms; MiniLM C3 L2 5.19 ms. Pilot values only. Calibration probe drift up to 34.1 -> 43.0 ms on C0, so the laptop was not steady.
+- Peak memory in the pilot (6.65 GiB BERT, ~3.4 GiB MiniLM) includes the random 1,000,000-vector search matrix, so it is not model memory. Script now also records peak_encode_bytes (high-water mark before the search test); report that for model memory and the full peak separately.
+- Demo bug: Windows rejected '>' in the cache file name of "bert>distilbert"; fixed in search_index.py (1d9ed24).

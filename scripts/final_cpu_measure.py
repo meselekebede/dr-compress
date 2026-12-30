@@ -80,6 +80,7 @@ def measure_one(a) -> dict:
         q = bm.time_calls(one_query, a.warmup, a.repeats)
         p = bm.time_calls(lambda: model.encode_passages(ps), 2, a.passage_repeats)
         dim = int(model.encode_queries(qs[:1]).shape[1])
+        peak_encode = bm.peak_process_memory_bytes()  # high-water mark before the random search matrices exist
         search = {}
         for n in a.search_sizes:
             mat = torch.nn.functional.normalize(torch.randn(n, dim), dim=1)
@@ -93,7 +94,7 @@ def measure_one(a) -> dict:
                 level=summ.get("level"), threads=a.threads, size_bytes=size, params_total=tot, params_embedding=emb,
                 params_non_embedding=non, structure=summ.get("structure"), dim=dim, load_s=load_s, query_ms=q,
                 passages_per_s=len(ps) / (p["median_ms"] / 1000.0), passage_batch_ms=p, search_ms=search,
-                peak_process_bytes=peak, within_16_gib=bm.within_budget(peak), probe_ms_before=probe_before,
+                peak_process_bytes=peak, peak_encode_bytes=peak_encode, within_16_gib=bm.within_budget(peak), probe_ms_before=probe_before,
                 probe_ms_after=probe_after, pinned_cpus=pinned, python=platform.python_version(), torch=torch.__version__,
                 real_queries=bool(a.queries_file), real_passages=bool(a.collection),
                 search_note="random vectors of the model's dimension: timing only")
@@ -114,6 +115,7 @@ def summarise(records: list[dict]) -> dict:
                         passages_per_s_max=max(r["passages_per_s"] for r in rs), size_mb=r0["size_bytes"] / 2 ** 20,
                         params_total=r0["params_total"], load_s_min=min(r["load_s"] for r in rs),
                         peak_gib_max=max(r["peak_process_bytes"] for r in rs) / 2 ** 30,
+                        peak_encode_gib_max=max(r.get("peak_encode_bytes", 0) for r in rs) / 2 ** 30,
                         search_ms_min={n: min(r["search_ms"][n]["median_ms"] for r in rs) for n in r0["search_ms"]})
     return out
 
@@ -189,7 +191,7 @@ def main(argv=None) -> int:
                 f.flush()
                 records.append(rec)
                 print(f"round {rd} {run.parent.name}/{run.name}: query median {rec['query_ms']['median_ms']:.2f} ms, "
-                      f"{rec['passages_per_s']:.0f} passages/s, peak {rec['peak_process_bytes'] / 2 ** 30:.2f} GiB, "
+                      f"{rec['passages_per_s']:.0f} passages/s, peak {rec['peak_process_bytes'] / 2 ** 30:.2f} GiB (encoding only {rec['peak_encode_bytes'] / 2 ** 30:.2f}), "
                       f"probe {rec['probe_ms_before']:.1f}->{rec['probe_ms_after']:.1f} ms")
     summ = summarise(records)
     Path(str(out) + ".summary.json").write_text(json.dumps(summ, indent=2), encoding="utf-8")
