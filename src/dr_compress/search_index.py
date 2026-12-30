@@ -7,6 +7,7 @@ effect of compression can be seen directly.
 """
 from __future__ import annotations
 
+import re
 import hashlib
 import json
 import time
@@ -84,7 +85,8 @@ def load_search_model(name: str, model_dir, docs: list[dict], cache_dir=None, ba
     cache = Path(cache_dir) if cache_dir else None
     emb, encode_s = None, 0.0
     fp = _fingerprint(docs, model_dir)
-    cpath = cache / f"emb_{name}_{fp}.npy" if cache else None
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", name)  # model names such as "bert>distilbert" are not valid Windows file names
+    cpath = cache / f"emb_{safe}_{fp}.npy" if cache else None
     if cpath is not None and cpath.exists():
         emb = np.load(cpath)
     else:
