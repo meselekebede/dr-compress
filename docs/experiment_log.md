@@ -204,3 +204,13 @@ dev-small MRR@10 / nDCG@10 / Recall@100 / Recall@1000 (identification of models 
 - MiniLM C3_L1 (19.02 M): 0.2453 / 0.2941 / 0.7352 / 0.8915
 - MiniLM C3_L2 (15.47 M): 0.2224 / 0.2661 / 0.6902 / 0.8696
 Differences from the own C1 (MRR@10): DistilBERT L1 -0.0165, L2 -0.0364; MiniLM L1 -0.0115, L2 -0.0344. Paired tests: pending.
+
+## Paired tests, C3 against C1 (30 Dec 2026; dev-small, per-query MRR@10, 6,980 queries, seed 42)
+Archive check: 9 of 9 models match their SHA-256, all evaluated. One-off script, same stats functions as analyze_results.py (sign-flip randomisation 100,000 permutations; percentile bootstrap 10,000). Query sampling only; training variability not measured. Raw p-values, no Holm adjustment (the final analysis applies it).
+- DistilBERT C3_L1 - C1: -0.0166, CI [-0.0222, -0.0109], p = 0.00001, dz -0.067
+- DistilBERT C3_L2 - C1: -0.0364, CI [-0.0435, -0.0293], p = 0.00001, dz -0.119
+- DistilBERT C3_L2 - C3_L1: -0.0199, CI [-0.0263, -0.0135], p = 0.00001
+- MiniLM C3_L1 - C1: -0.0115, CI [-0.0167, -0.0062], p = 0.00005, dz -0.051
+- MiniLM C3_L2 - C1: -0.0344, CI [-0.0416, -0.0271], p = 0.00001, dz -0.110
+- MiniLM C3_L2 - C3_L1: -0.0229, CI [-0.0294, -0.0164], p = 0.00001
+- DistilBERT C3_L2 - MiniLM C1 (different students; descriptive): -0.0078, CI [-0.0148, -0.0006], p = 0.031
