@@ -214,3 +214,7 @@ Archive check: 9 of 9 models match their SHA-256, all evaluated. One-off script,
 - MiniLM C3_L2 - C1: -0.0344, CI [-0.0416, -0.0271], p = 0.00001, dz -0.110
 - MiniLM C3_L2 - C3_L1: -0.0229, CI [-0.0294, -0.0164], p = 0.00001
 - DistilBERT C3_L2 - MiniLM C1 (different students; descriptive): -0.0078, CI [-0.0148, -0.0006], p = 0.031
+
+## 30 Dec 2026 - Demo UI rework
+- demo/app.py rewritten: model labels and groups, comparison table (layers, params, size, encode/search/total ms, speed vs reference, top-1 agreement, top-k overlap), median-of-N timing after a warm-up, example chips, "Prepare models" (POST /api/load), dark mode. Backups: demo/app.py.bak_ui, tests/test_scripts.py.bak_ui.
+- Tested in the sandbox: 4 of 4 tests in tests/test_scripts.py pass; run on 4 real checkpoints (MiniLM C1/C3 L1/C3 L2, DistilBERT C3 L2) and checked in a headless browser. Sandbox timings are not laptop timings.
