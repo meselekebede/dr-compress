@@ -1,0 +1,154 @@
+{
+  "C:\\Users\\Mesele\\thesis\\thesis_runs_archive\\runs\\final\\seed42\\distilbert\\C3_L1": {
+    "task": "C3",
+    "level": "L1",
+    "threads": 1,
+    "n_rounds": 5,
+    "query_ms_min_of_medians": 26.256299926899374,
+    "query_ms_median_of_medians": 30.06824990734458,
+    "query_ms_spread": 0.1492403745378994,
+    "passages_per_s_max": 7.676453048754556,
+    "size_mb": 199.0853042602539,
+    "params_total": 52187136,
+    "load_s_min": 19.427647799951956,
+    "peak_gib_max": 6.41229248046875,
+    "peak_encode_gib_max": 0.8758926391601562,
+    "search_ms_min": {
+      "100000": 22.148200077936053,
+      "1000000": 222.5151500897482
+    }
+  },
+  "C:\\Users\\Mesele\\thesis\\thesis_runs_archive\\runs\\final\\seed42\\distilbert\\C1": {
+    "task": "C1",
+    "level": null,
+    "threads": 1,
+    "n_rounds": 5,
+    "query_ms_min_of_medians": 38.65144995506853,
+    "query_ms_median_of_medians": 44.492649962194264,
+    "query_ms_spread": 0.15477944812153635,
+    "passages_per_s_max": 4.985855517438097,
+    "size_mb": 253.1648712158203,
+    "params_total": 66362880,
+    "load_s_min": 19.695816999999806,
+    "peak_gib_max": 6.472080230712891,
+    "peak_encode_gib_max": 1.0251235961914062,
+    "search_ms_min": {
+      "100000": 26.304250000976026,
+      "1000000": 264.83499992173165
+    }
+  },
+  "C:\\Users\\Mesele\\thesis\\thesis_runs_archive\\runs\\final\\seed42\\distilbert\\C3_L2": {
+    "task": "C3",
+    "level": "L2",
+    "threads": 1,
+    "n_rounds": 5,
+    "query_ms_min_of_medians": 13.697799993678927,
+    "query_ms_median_of_medians": 15.698399976827204,
+    "query_ms_spread": 0.14772080917122044,
+    "passages_per_s_max": 15.2846552088982,
+    "size_mb": 145.00574493408203,
+    "params_total": 38011392,
+    "load_s_min": 18.608736199792475,
+    "peak_gib_max": 6.354381561279297,
+    "peak_encode_gib_max": 0.7800827026367188,
+    "search_ms_min": {
+      "100000": 22.206450114026666,
+      "1000000": 221.90449992194772
+    }
+  },
+  "C:\\Users\\Mesele\\thesis\\thesis_runs_archive\\runs\\final\\seed42\\minilm\\C1": {
+    "task": "C1",
+    "level": null,
+    "threads": 1,
+    "n_rounds": 5,
+    "query_ms_min_of_medians": 13.984499964863062,
+    "query_ms_median_of_medians": 16.1701999604702,
+    "query_ms_spread": 0.1634523900499759,
+    "passages_per_s_max": 17.396275522285,
+    "size_mb": 86.09071350097656,
+    "params_total": 22565376,
+    "load_s_min": 18.110296100145206,
+    "peak_gib_max": 3.436492919921875,
+    "peak_encode_gib_max": 0.6650199890136719,
+    "search_ms_min": {
+      "100000": 13.09900009073317,
+      "1000000": 151.83985012117773
+    }
+  },
+  "C:\\Users\\Mesele\\thesis\\thesis_runs_archive\\runs\\final\\seed42\\bert\\C0": {
+    "task": "C0",
+    "level": null,
+    "threads": 1,
+    "n_rounds": 5,
+    "query_ms_min_of_medians": 88.25354999862611,
+    "query_ms_median_of_medians": 88.47339998465031,
+    "query_ms_spread": 0.054668055940033114,
+    "passages_per_s_max": 2.4953203580441943,
+    "size_mb": 415.40980529785156,
+    "params_total": 108891648,
+    "load_s_min": 23.73945130011998,
+    "peak_gib_max": 6.644054412841797,
+    "peak_encode_gib_max": 1.4719009399414062,
+    "search_ms_min": {
+      "100000": 26.41679998487234,
+      "1000000": 264.37900005839765
+    }
+  },
+  "C:\\Users\\Mesele\\thesis\\thesis_runs_archive\\runs\\final\\seed42\\bert-distilbert\\C2": {
+    "task": "C2",
+    "level": null,
+    "threads": 1,
+    "n_rounds": 5,
+    "query_ms_min_of_medians": 38.68349990807474,
+    "query_ms_median_of_medians": 44.4164500804618,
+    "query_ms_spread": 0.1533211866280125,
+    "passages_per_s_max": 5.1343526105308825,
+    "size_mb": 253.1648712158203,
+    "params_total": 66362880,
+    "load_s_min": 19.5057761000935,
+    "peak_gib_max": 6.471015930175781,
+    "peak_encode_gib_max": 1.0250358581542969,
+    "search_ms_min": {
+      "100000": 22.159049985930324,
+      "1000000": 222.01779996976256
+    }
+  },
+  "C:\\Users\\Mesele\\thesis\\thesis_runs_archive\\runs\\final\\seed42\\minilm\\C3_L2": {
+    "task": "C3",
+    "level": "L2",
+    "threads": 1,
+    "n_rounds": 5,
+    "query_ms_min_of_medians": 6.35395001154393,
+    "query_ms_median_of_medians": 6.364749977365136,
+    "query_ms_spread": 0.007097946015588307,
+    "passages_per_s_max": 49.00590000157573,
+    "size_mb": 59.007781982421875,
+    "params_total": 15467520,
+    "load_s_min": 20.292609999887645,
+    "peak_gib_max": 3.4102325439453125,
+    "peak_encode_gib_max": 0.6232109069824219,
+    "search_ms_min": {
+      "100000": 15.288199880160391,
+      "1000000": 153.02979992702603
+    }
+  },
+  "C:\\Users\\Mesele\\thesis\\thesis_runs_archive\\runs\\final\\seed42\\minilm\\C3_L1": {
+    "task": "C3",
+    "level": "L1",
+    "threads": 1,
+    "n_rounds": 5,
+    "query_ms_min_of_medians": 11.296600103378296,
+    "query_ms_median_of_medians": 11.313499882817268,
+    "query_ms_spread": 0.003655964171048223,
+    "passages_per_s_max": 24.95739305243328,
+    "size_mb": 72.54924774169922,
+    "params_total": 19016448,
+    "load_s_min": 20.44703370006755,
+    "peak_gib_max": 3.423480987548828,
+    "peak_encode_gib_max": 0.646026611328125,
+    "search_ms_min": {
+      "100000": 15.342350001446903,
+      "1000000": 153.14279997255653
+    }
+  }
+}

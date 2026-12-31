@@ -244,3 +244,6 @@ Possible reuse: `model_step50000` of this run is exactly what a 50,000-step C1 D
 
 ## 28 Dec 2026 - C2 result and consequence
 C2 (BERT -> DistilBERT, Margin-MSE alone) is 0.0111 MRR@10 below C1 (95% CI [-0.0158, -0.0064], paired randomisation p = 0.00001; one seed, query sampling only). Chapter 3 corrected: C2 against C1 differs in signal and in loss structure (no in-batch negatives in C2). Pre-registered design kept; negative result to be reported. Open for the advisor: one labelled post-hoc run, Margin-MSE plus in-batch contrastive, primary pairing only; cross-encoder teacher. Next compute that does not depend on distillation: C3 tasks.
+
+## 31 Dec 2026 - Latency statistic (deviation from the pre-specified minimum over rounds)
+Two full CPU runs showed that the laptop (i7-10610U) shifts between speed states within a run; the minimum over rounds then depends on which models happened to be measured in a fast round. Primary statistic is now the median over the 5 rounds, with the minimum and the relative spread reported beside it. Run conditions for the reported table: results/cpu_seed42_fixed.jsonl (Maximum processor state 99% on AC, 1 thread, pinned, 120 s burn-in, 1000 timed queries per round). results/cpu_seed42.jsonl is kept and reported as the first run. The change was made after seeing the data, so it is stated as a deviation in Chapter 3/4.

@@ -230,3 +230,11 @@ Archive check: 9 of 9 models match their SHA-256, all evaluated. One-off script,
 - Peak process memory when encoding only (GiB): BERT 1.47, DistilBERT C1/C2 1.02, DistilBERT L1 0.88, L2 0.78, MiniLM C1 0.66, L1 0.65, L2 0.62 (includes interpreter and library baseline). The 6.4-6.6 GiB totals include the random 1M-vector search matrices.
 - Brute-force exact search over random vectors, slow state, 1 thread: 768-d 26 ms at 100,000 and 260 ms at 1,000,000 vectors regardless of layers; 384-d 15 ms and 150 ms. Layer pruning does not change search cost; only the embedding dimension does.
 - Passage encoding throughput (batch 32, 1 thread, slow state): BERT 2/s, C2 5/s, DistilBERT L2 15/s, MiniLM C1 17/s, MiniLM L2 49/s. Extrapolated to 8.84M MS MARCO passages: 41 days (BERT) vs 2.1 days (MiniLM L2). Extrapolation only.
+
+## 31 Dec 2026 - CPU measurement repeated with Maximum processor state 99% (results/cpu_seed42_fixed.jsonl)
+- Same command and settings as cpu_seed42.jsonl; turbo off by the 99% cap. The probe is now flat (38-41 ms; no 25-30 ms state). The clock is about 3% slower than the slow state of the first run (BERT 88.5 vs 85.7 ms).
+- Remaining instability: in rounds 0-1 five models (DistilBERT C1, C2, C3 L1, C3 L2, MiniLM C1) ran about 13% faster at probe 38.2-38.5 ms. So the minimum over rounds is still slightly biased for them; BERT, MiniLM C3 L1/L2 were stable (spread <=0.7%, BERT 5.5% from one round of 93.1 ms).
+- Median over rounds (primary, deviation from the pre-specified minimum), ms [min over rounds], ratio to teacher (median): BERT C0 88.5 [88.3] 1.00; C2 44.4 [38.7] 0.502; DistilBERT C1 44.5 [38.7] 0.503; C3 DistilBERT L1 30.1 [26.3] 0.340, L2 15.7 [13.7] 0.177; MiniLM C1 16.2 [14.0] 0.183; C3 MiniLM L1 11.3 [11.3] 0.128, L2 6.36 [6.35] 0.072.
+- Threshold "<=50% of the teacher's latency": C2 is on the line (0.502 median, 0.438 best round); do not claim it as met. All pruned and MiniLM models meet it clearly.
+- Search over random vectors (median): 768-d 26.4 ms at 100,000, 265 ms at 1,000,000; 384-d 15.4 and 153 ms. Same as the first run's slow state, independent of layers.
+- Passage throughput (passages/s): BERT 2, C2 5, DistilBERT C1 5, L1 7, L2 15, MiniLM C1 17, L1 25, L2 49.
